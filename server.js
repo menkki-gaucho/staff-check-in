@@ -219,6 +219,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         worksites: db.worksites,
         employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null })),
+        archived: db.employees.filter(e => e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', pin: e.pinPlain || null })),
         shifts: db.shifts.slice(-2000),
         audit: db.audit.slice(-100),
       });
@@ -311,7 +312,14 @@ const server = http.createServer(async (req, res) => {
       // in payroll exports, but the person vanishes from all lists and can
       // no longer punch. The name can be re-added later (e.g. seasonal staff).
       e.deleted = true; e.active = false;
-      db.audit.push({ at: new Date().toISOString(), action: 'employee-deleted', detail: e.name });
+      db.audit.push({ at: new Date().toISOString(), action: 'employee-archived', detail: e.name });
+      save(db); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/employee/restore' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
+      e.deleted = false; e.active = true;
+      db.audit.push({ at: new Date().toISOString(), action: 'employee-restored', detail: e.name });
       save(db); return send(res, 200, { ok: true });
     }
     if (url.pathname === '/api/admin/unlock' && req.method === 'POST') {
