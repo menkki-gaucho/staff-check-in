@@ -26,7 +26,7 @@ button:active{transform:scale(.97);box-shadow:0 1px 3px rgba(20,60,35,.18)}
 .keys button.util{background:#fef2f2;color:#b91c1c;border-color:#fee2e2}
 input,select{font-size:16px;padding:12px;border:2px solid #dbe7dd;border-radius:12px;width:100%;margin:4px 0 10px;background:#fbfdfb;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
 input:focus,select:focus{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18);background:#fff}
-.small{font-size:14px;color:#5b6b5f}.err{color:#dc2626;font-weight:700}.ok{color:#16a34a;font-weight:700}
+.small{font-size:14px;color:#5b6b5f}.err{color:#dc2626;font-weight:700}.ok{color:#16a34a;font-weight:700}#msg{white-space:pre-line}
 #gpsCard{border-left:6px solid #22c55e;padding:10px 14px;margin-bottom:10px}
 #gpsCard .small{font-size:12.5px;line-height:1.35}
 #refreshLoc{margin-top:6px;background:#e5e7eb;font-size:14px;padding:7px 14px;border-radius:999px;box-shadow:none;font-weight:600}
@@ -38,7 +38,7 @@ th{color:#14532d}
 .tabs button.sel{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;box-shadow:0 4px 12px rgba(22,163,74,.4)}
 .rosterRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef3ee}
 .rosterRow button{font-size:13px;padding:7px 11px;background:#eef4ef;color:#14532d;font-weight:600}
-#banner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;max-width:86vw;min-width:240px;padding:24px 28px;border-radius:18px;font-size:22px;font-weight:800;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s ease}
+#banner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;max-width:86vw;min-width:240px;padding:24px 28px;border-radius:18px;font-size:22px;font-weight:800;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s ease;white-space:pre-line}
 #banner.show{opacity:1;pointer-events:auto}
 #banner.errB{background:linear-gradient(135deg,#b91c1c,#ef4444)}
 #banner.okB{background:linear-gradient(135deg,#15803d,#22c55e)}
@@ -144,13 +144,40 @@ function getLocation(){
   {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
 }
 $('refreshLoc').onclick=getLocation;
+const QUOTES_IN=[
+"Let's make today delicious. 🍽️",
+"Great service starts with a great attitude — and you've got both.",
+"Every plate tells a story. Let's write a good one today.",
+"Teamwork makes the rush hour feel easy. Let's go!",
+"A smile is part of the uniform. Looking good!",
+"Today's guests are tomorrow's regulars. Let's wow them.",
+"Small details, big impressions. You've got this.",
+"Bring your energy — the team feeds off it. 💪",
+"Another day, another chance to be someone's favourite restaurant.",
+"Stay sharp, stay kind, stay hydrated.",
+"The best ingredient is a team that cares. Welcome in!",
+"Let's turn first-timers into regulars today."];
+const QUOTES_OUT=[
+"Thank you for today — the management team noticed the great work. 🙏",
+"Another shift smashed. Thank you from the whole management team!",
+"Your hard work doesn't go unnoticed. Thank you!",
+"Guests leave happy because of people like you. Thank you!",
+"From the manager's desk: thank you for giving it your all today.",
+"Rest well — you earned it. Thank you for today!",
+"Great teamwork today. Management truly appreciates you. ❤️",
+"Thank you for the smiles, the hustle and the care today.",
+"One more day of making Gaucho proud. Thank you!",
+"Upper management sends a big thank you — keep shining.",
+"You made a difference to someone's evening tonight. Thank you!",
+"Clocking out a star. Thank you for today! ⭐"];
+function pickQuote(action){ const arr=action==='checked-in'?QUOTES_IN:QUOTES_OUT; const key=action==='checked-in'?'lastQuoteIn':'lastQuoteOut'; let q,guard=0; do{ q=arr[Math.floor(Math.random()*arr.length)]; }while(q===localStorage.getItem(key)&&arr.length>1&&++guard<10); try{localStorage.setItem(key,q);}catch(_){} return q; }
 $('punchBtn').onclick=async()=>{
   const e=state.employees.find(x=>x.id===sel);
   if(!confirm(`Punch in/out for ${e?e.name:''}?`)) return;
   $('punchBtn').disabled=true;
   const r=await fetch('/api/punch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:sel,pin,lat:myPos.lat,lon:myPos.lon,accuracy:myAcc})});
   const j=await r.json();
-  $('msg').textContent = r.ok?`✅ ${j.name}: ${j.action} at ${new Date(j.at).toLocaleTimeString()} (${j.distanceM} m from ${j.siteName})`:'⛔ '+(j.error||'Failed');
+  $('msg').textContent = r.ok?`✅ ${j.name}: ${j.action} at ${new Date(j.at).toLocaleTimeString()} (${j.distanceM} m from ${j.siteName})\n${pickQuote(j.action)}`:'⛔ '+(j.error||'Failed');
   $('msg').className=r.ok?'ok':'err'; showBanner($('msg').textContent, r.ok); pin='';drawPin(); updateBtn();
 };
 // Manager
