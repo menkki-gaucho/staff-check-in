@@ -258,6 +258,37 @@ const server = http.createServer(async (req, res) => {
       db.audit.push({ at: new Date().toISOString(), action: 'employee-added', detail: e.name });
       save(db); return send(res, 200, { id: e.id, name: e.name, role: e.role });
     }
+    if (url.pathname === '/api/admin/employee/bulk' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const lines = String(b.text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return send(res, 400, { error: 'Paste at least one name' });
+      if (lines.length > 100) return send(res, 400, { error: 'Max 100 people at a time' });
+      const seen = new Set(db.employees.map(e => e.name.trim().toLowerCase()));
+      const usedPins = new Set();
+      const added = [], skipped = [];
+      for (const line of lines) {
+        const parts = line.split(/[;\t]/).map(s => s.trim());
+        const name = (parts[0] || '').slice(0, 80);
+        const role = (parts[1] || '').slice(0, 40);
+        let pin = parts[2] || '';
+        if (!name) { skipped.push({ line, reason: 'no name' }); continue; }
+        if (seen.has(name.toLowerCase())) { skipped.push({ line, reason: 'already on the roster' }); continue; }
+        if (pin && (!/^\d{4,6}$/.test(pin) || weakPin(pin))) { skipped.push({ line, reason: 'PIN must be 4-6 digits and not easy to guess' }); continue; }
+        if (!pin) {
+          do { pin = String(crypto.randomInt(1000, 10000)); } while (weakPin(pin) || usedPins.has(pin));
+        }
+        usedPins.add(pin); seen.add(name.toLowerCase());
+        const e = { id: crypto.randomUUID(), name, role, pinHash: hashPin(pin), active: true };
+        db.employees.push(e);
+        added.push({ name, role, pin });
+      }
+      if (added.length) {
+        db.audit.push({ at: new Date().toISOString(), action: 'employees-bulk-added', detail: `${added.length} added, ${skipped.length} skipped` });
+        save(db);
+      }
+      return send(res, 200, { added, skipped });
+    }
+
     if (url.pathname === '/api/admin/employee/pin' && req.method === 'POST') {
       const b = await bodyJson(req);
       const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
