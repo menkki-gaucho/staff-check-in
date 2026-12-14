@@ -131,7 +131,7 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, {
       setupDone: !!db.managerPinHash && db.worksites.length > 0,
       worksiteNames: db.worksites.map(w => w.name),
-      employees: db.employees.filter(e => e.active !== false)
+      employees: db.employees.filter(e => e.active !== false && !e.deleted)
         .map(e => ({ id: e.id, name: e.name, role: e.role || '' })),
     });
   }
@@ -148,7 +148,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/punch' && req.method === 'POST') {
     const b = await bodyJson(req);
     const emp = db.employees.find(e => e.id === b.employeeId);
-    if (!emp) return send(res, 404, { error: 'Employee not found' });
+    if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
     if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
     const lockKey = 'emp:' + emp.id;
     const locked = lockedFor(lockKey);
@@ -218,7 +218,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
       return send(res, 200, {
         worksites: db.worksites,
-        employees: db.employees.map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null })),
+        employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null })),
         shifts: db.shifts.slice(-2000),
         audit: db.audit.slice(-100),
       });
@@ -263,7 +263,7 @@ const server = http.createServer(async (req, res) => {
       const lines = String(b.text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (!lines.length) return send(res, 400, { error: 'Paste at least one name' });
       if (lines.length > 100) return send(res, 400, { error: 'Max 100 people at a time' });
-      const seen = new Set(db.employees.map(e => e.name.trim().toLowerCase()));
+      const seen = new Set(db.employees.filter(e => !e.deleted).map(e => e.name.trim().toLowerCase()));
       const usedPins = new Set();
       const added = [], skipped = [];
       for (const line of lines) {
@@ -302,6 +302,16 @@ const server = http.createServer(async (req, res) => {
       const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
       e.active = b.active !== false;
       db.audit.push({ at: new Date().toISOString(), action: e.active ? 'employee-reactivated' : 'employee-deactivated', detail: e.name });
+      save(db); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/employee/delete' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
+      // Soft-delete: the record stays so past shifts keep the employee's name
+      // in payroll exports, but the person vanishes from all lists and can
+      // no longer punch. The name can be re-added later (e.g. seasonal staff).
+      e.deleted = true; e.active = false;
+      db.audit.push({ at: new Date().toISOString(), action: 'employee-deleted', detail: e.name });
       save(db); return send(res, 200, { ok: true });
     }
     if (url.pathname === '/api/admin/unlock' && req.method === 'POST') {
