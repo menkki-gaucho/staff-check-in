@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: staff-check-in
+    runtime: node
+    plan: starter
+    buildCommand: ""
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_FILE
+        value: /var/data/data.json
+    disk:
+      name: staff-check-in-data
+      mountPath: /var/data
+      sizeGB: 1

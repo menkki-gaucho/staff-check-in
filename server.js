@@ -1,0 +1,314 @@
+// Staff Check-In — GPS geofenced (1 km) clock-in app. Node >=18, zero dependencies.
+// Data is stored in DATA_FILE (use a persistent disk on your host).
+// v2 hardening (2026-12-14): PIN lockouts + salted scrypt hashes, no workplace
+// coordinates or who's-in data on the public API, forgotten-check-out guard,
+// duplicate-punch guard, nearest-worksite selection, Helsinki-time payroll CSV,
+// atomic saves with backup, manager audit log, PIN reset / deactivate / backup.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const RADIUS_M = 1000;
+const MAX_SHIFT_H = 16;          // open shift older than this needs a manager fix
+const DUPLICATE_WINDOW_MS = 3 * 60 * 1000;
+const MAX_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
+const TZ = 'Europe/Helsinki';
+
+function load() {
+  try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
+  catch { return { managerPinHash: null, worksites: [], employees: [], shifts: [], audit: [] }; }
+}
+function save(db) {
+  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+  const tmp = DATA_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  if (fs.existsSync(DATA_FILE)) fs.copyFileSync(DATA_FILE, DATA_FILE + '.bak');
+  fs.renameSync(tmp, DATA_FILE);
+}
+// Salted scrypt. Format: scrypt:<saltHex>:<hashHex>. Legacy unsalted sha256
+// hashes from v1 are still verified so an existing data.json keeps working.
+function hashPin(pin) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(pin), salt, 32);
+  return `scrypt:${salt.toString('hex')}:${hash.toString('hex')}`;
+}
+function verifyPin(pin, stored) {
+  if (!stored || pin === undefined || pin === null) return false;
+  if (stored.startsWith('scrypt:')) {
+    const [, saltHex, hashHex] = stored.split(':');
+    const hash = crypto.scryptSync(String(pin), Buffer.from(saltHex, 'hex'), 32);
+    return crypto.timingSafeEqual(hash, Buffer.from(hashHex, 'hex'));
+  }
+  return crypto.createHash('sha256').update(String(pin)).digest('hex') === stored;
+}
+function weakPin(pin) {
+  const p = String(pin);
+  return /^(\d)\1+$/.test(p) || ['1234', '123456', '654321', '4321'].includes(p);
+}
+// In-memory lockouts (reset on restart — acceptable; scrypt still slows guessing).
+const locks = new Map();
+function lockedFor(key) {
+  const e = locks.get(key);
+  if (!e || !e.until) return 0;
+  const left = e.until - Date.now();
+  if (left <= 0) { locks.delete(key); return 0; }
+  return Math.ceil(left / 60000);
+}
+function recordFail(key) {
+  const e = locks.get(key) || { fails: 0, until: 0 };
+  e.fails += 1;
+  if (e.fails >= MAX_FAILS) { e.until = Date.now() + LOCK_MS; e.fails = 0; }
+  locks.set(key, e);
+}
+function clearFails(key) { locks.delete(key); }
+function clientIp(req) {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  return xff.length ? xff[xff.length - 1] : (req.socket.remoteAddress || 'unknown');
+}
+
+function haversineM(lat1, lon1, lat2, lon2) {
+  const R = 6371000, toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(a)));
+}
+function nearestSite(db, lat, lon) {
+  let best = null;
+  for (const w of db.worksites) {
+    const dist = haversineM(lat, lon, w.lat, w.lon);
+    if (!best || dist < best.dist) best = { site: w, dist };
+  }
+  return best;
+}
+function send(res, code, obj, type = 'application/json') {
+  const body = type === 'application/json' ? JSON.stringify(obj) : obj;
+  res.writeHead(code, {
+    'Content-Type': type + '; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+function bodyJson(req) {
+  return new Promise(resolve => {
+    let data = '', tooBig = false;
+    req.on('data', c => { data += c; if (data.length > 65536) tooBig = true; });
+    req.on('end', () => { try { resolve(tooBig ? {} : JSON.parse(data || '{}')); } catch { resolve({}); } });
+  });
+}
+function isManager(req, db) {
+  const key = 'mgr:' + clientIp(req);
+  if (lockedFor(key)) return false;
+  const pin = req.headers['x-manager-pin'];
+  const ok = !!db.managerPinHash && !!pin && verifyPin(pin, db.managerPinHash);
+  if (ok) clearFails(key); else if (pin) recordFail(key);
+  return ok;
+}
+const helsinki = new Intl.DateTimeFormat('fi-FI', {
+  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', hour12: false,
+});
+function csvCell(v) {
+  const s = String(v ?? '');
+  return /[";\n]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s;
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const db = load();
+  db.audit = db.audit || [];
+
+  // ---------- Public API (no coordinates, no who's-in, no times) ----------
+  if (url.pathname === '/api/state' && req.method === 'GET') {
+    return send(res, 200, {
+      setupDone: !!db.managerPinHash && db.worksites.length > 0,
+      worksiteNames: db.worksites.map(w => w.name),
+      employees: db.employees.filter(e => e.active !== false)
+        .map(e => ({ id: e.id, name: e.name, role: e.role || '' })),
+    });
+  }
+
+  if (url.pathname === '/api/proximity' && req.method === 'POST') {
+    const b = await bodyJson(req);
+    if (typeof b.lat !== 'number' || typeof b.lon !== 'number') return send(res, 400, { error: 'No GPS location.' });
+    const near = nearestSite(db, b.lat, b.lon);
+    if (!near) return send(res, 200, { setupDone: false });
+    const radius = near.site.radiusM || RADIUS_M;
+    return send(res, 200, { setupDone: true, siteName: near.site.name, distanceM: near.dist, radiusM: radius, inRange: near.dist <= radius });
+  }
+
+  if (url.pathname === '/api/punch' && req.method === 'POST') {
+    const b = await bodyJson(req);
+    const emp = db.employees.find(e => e.id === b.employeeId);
+    if (!emp) return send(res, 404, { error: 'Employee not found' });
+    if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
+    const lockKey = 'emp:' + emp.id;
+    const locked = lockedFor(lockKey);
+    if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
+    if (!verifyPin(b.pin || '', emp.pinHash)) {
+      recordFail(lockKey);
+      return send(res, 403, { error: 'Wrong PIN' });
+    }
+    clearFails(lockKey);
+    if (typeof b.lat !== 'number' || typeof b.lon !== 'number') return send(res, 400, { error: 'No GPS location. Allow location and try again.' });
+    if (typeof b.accuracy === 'number' && b.accuracy > 1000) return send(res, 400, { error: 'GPS is too imprecise right now. Step near a window or outside and try again.' });
+    const near = nearestSite(db, b.lat, b.lon);
+    if (!near) return send(res, 400, { error: 'No workplace set up yet. Ask your manager.' });
+    const { site, dist } = near;
+    const radius = site.radiusM || RADIUS_M;
+    if (dist > radius) return send(res, 403, { error: `Too far from ${site.name}: ${dist} m away. You must be within ${radius} m to check in/out.`, distanceM: dist });
+
+    const now = new Date();
+    const openShift = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
+    if (openShift) {
+      const ageH = (now - new Date(openShift.checkIn)) / 3600000;
+      if (ageH > MAX_SHIFT_H) {
+        return send(res, 409, { error: `You have an open shift from ${helsinki.format(new Date(openShift.checkIn))} (forgot to check out?). Ask your manager to fix it — this punch was NOT recorded.` });
+      }
+      if (now - new Date(openShift.checkIn) < DUPLICATE_WINDOW_MS) {
+        return send(res, 409, { error: 'You just checked in a moment ago — duplicate punch ignored.' });
+      }
+      openShift.checkOut = now.toISOString();
+      openShift.checkOutDistanceM = dist;
+      openShift.checkOutAccuracyM = typeof b.accuracy === 'number' ? Math.round(b.accuracy) : null;
+      save(db);
+      return send(res, 200, { action: 'checked-out', at: openShift.checkOut, distanceM: dist, name: emp.name, siteName: site.name });
+    }
+    const lastOut = db.shifts.filter(s => s.employeeId === emp.id && s.checkOut)
+      .sort((a, z) => new Date(z.checkOut) - new Date(a.checkOut))[0];
+    if (lastOut && now - new Date(lastOut.checkOut) < DUPLICATE_WINDOW_MS) {
+      return send(res, 409, { error: 'You just checked out a moment ago — duplicate punch ignored.' });
+    }
+    const shift = {
+      id: crypto.randomUUID(), employeeId: emp.id, worksiteId: site.id,
+      checkIn: now.toISOString(), checkOut: null,
+      checkInDistanceM: dist, checkOutDistanceM: null,
+      checkInAccuracyM: typeof b.accuracy === 'number' ? Math.round(b.accuracy) : null,
+      checkOutAccuracyM: null, note: '',
+    };
+    db.shifts.push(shift); save(db);
+    return send(res, 200, { action: 'checked-in', at: shift.checkIn, distanceM: dist, name: emp.name, siteName: site.name });
+  }
+
+  // ---------- Manager API ----------
+  if (url.pathname === '/api/admin/setup-manager' && req.method === 'POST') {
+    const b = await bodyJson(req);
+    if (db.managerPinHash) return send(res, 400, { error: 'Manager PIN already set' });
+    if (!b.pin || !/^\d{6,}$/.test(String(b.pin))) return send(res, 400, { error: 'Manager PIN must be at least 6 digits' });
+    if (weakPin(b.pin)) return send(res, 400, { error: 'That PIN is too easy to guess — pick another' });
+    db.managerPinHash = hashPin(b.pin);
+    db.audit.push({ at: new Date().toISOString(), action: 'manager-pin-set' });
+    save(db);
+    return send(res, 200, { ok: true });
+  }
+  if (url.pathname.startsWith('/api/admin/')) {
+    if (!isManager(req, db)) {
+      const locked = lockedFor('mgr:' + clientIp(req));
+      return send(res, locked ? 429 : 401, { error: locked ? `Too many wrong manager PINs. Try again in ${locked} min.` : 'Manager PIN required or wrong' });
+    }
+
+    if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
+      return send(res, 200, {
+        worksites: db.worksites,
+        employees: db.employees.map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false })),
+        shifts: db.shifts.slice(-2000),
+        audit: db.audit.slice(-100),
+      });
+    }
+    if (url.pathname === '/api/admin/worksite' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      if (typeof b.lat !== 'number' || typeof b.lon !== 'number' || !b.name) return send(res, 400, { error: 'name, lat, lon required' });
+      const w = { id: crypto.randomUUID(), name: String(b.name).slice(0, 80), lat: b.lat, lon: b.lon, radiusM: RADIUS_M };
+      db.worksites.push(w);
+      db.audit.push({ at: new Date().toISOString(), action: 'worksite-added', detail: w.name });
+      save(db); return send(res, 200, w);
+    }
+    if (url.pathname === '/api/admin/employee' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      if (!b.name || !/^\d{4,6}$/.test(String(b.pin || ''))) return send(res, 400, { error: 'Name and a 4–6 digit PIN required' });
+      if (weakPin(b.pin)) return send(res, 400, { error: 'That PIN is too easy to guess — pick another' });
+      const e = { id: crypto.randomUUID(), name: String(b.name).slice(0, 80), role: String(b.role || '').slice(0, 40), pinHash: hashPin(b.pin), active: true };
+      db.employees.push(e);
+      db.audit.push({ at: new Date().toISOString(), action: 'employee-added', detail: e.name });
+      save(db); return send(res, 200, { id: e.id, name: e.name, role: e.role });
+    }
+    if (url.pathname === '/api/admin/employee/pin' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
+      if (!/^\d{4,6}$/.test(String(b.pin || '')) || weakPin(b.pin)) return send(res, 400, { error: 'PIN must be 4–6 digits and not easy to guess' });
+      e.pinHash = hashPin(b.pin); clearFails('emp:' + e.id);
+      db.audit.push({ at: new Date().toISOString(), action: 'employee-pin-reset', detail: e.name });
+      save(db); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/employee/active' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
+      e.active = b.active !== false;
+      db.audit.push({ at: new Date().toISOString(), action: e.active ? 'employee-reactivated' : 'employee-deactivated', detail: e.name });
+      save(db); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/unlock' && req.method === 'POST') {
+      locks.clear();
+      db.audit.push({ at: new Date().toISOString(), action: 'pin-locks-cleared' });
+      save(db); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/shift/note' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const s = db.shifts.find(x => x.id === b.id); if (!s) return send(res, 404, { error: 'Not found' });
+      if (b.checkOut !== undefined) {
+        if (b.checkOut !== null) {
+          const out = new Date(b.checkOut);
+          if (isNaN(out) || out <= new Date(s.checkIn)) return send(res, 400, { error: 'Check-out must be after check-in' });
+          if (out - Date.now() > 5 * 60 * 1000) return send(res, 400, { error: 'Check-out cannot be in the future' });
+        }
+        db.audit.push({ at: new Date().toISOString(), action: 'shift-checkout-edited', detail: `${s.id}: ${s.checkOut || 'open'} -> ${b.checkOut || 'open'}` });
+        s.checkOut = b.checkOut;
+      }
+      if (b.note !== undefined) s.note = String(b.note).slice(0, 200);
+      else if (!s.note) s.note = 'Manager edit';
+      save(db); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/backup.json' && req.method === 'GET') {
+      const { managerPinHash, ...rest } = db;
+      const safe = { ...rest, employees: db.employees.map(({ pinHash, ...e }) => e) };
+      return send(res, 200, JSON.stringify(safe, null, 2), 'application/json');
+    }
+    if (url.pathname === '/api/admin/export.csv' && req.method === 'GET') {
+      const nameOf = id => (db.employees.find(e => e.id === id) || {}).name || id;
+      const siteOf = id => (db.worksites.find(w => w.id === id) || {}).name || '';
+      // Finnish Excel: semicolon delimiter, decimal comma, BOM for ä/ö.
+      const rows = [['Employee', 'Workplace', 'Check in (Europe/Helsinki)', 'Check out (Europe/Helsinki)', 'Hours', 'Check-in distance (m)', 'Check-out distance (m)', 'Note', 'Flags']];
+      const sorted = [...db.shifts].sort((a, z) => new Date(a.checkIn) - new Date(z.checkIn));
+      for (const s of sorted) {
+        const flags = [];
+        if (!s.checkOut) flags.push('OPEN');
+        const hrsNum = s.checkOut ? (new Date(s.checkOut) - new Date(s.checkIn)) / 3600000 : null;
+        if (hrsNum !== null && hrsNum > MAX_SHIFT_H) flags.push(`OVER ${MAX_SHIFT_H}H`);
+        if ((s.note || '').includes('Manager')) flags.push('MANAGER-EDITED');
+        rows.push([
+          nameOf(s.employeeId), siteOf(s.worksiteId),
+          helsinki.format(new Date(s.checkIn)),
+          s.checkOut ? helsinki.format(new Date(s.checkOut)) : '',
+          hrsNum === null ? '' : hrsNum.toFixed(2).replace('.', ','),
+          s.checkInDistanceM ?? '', s.checkOutDistanceM ?? '',
+          s.note || '', flags.join(' '),
+        ]);
+      }
+      return send(res, 200, '\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'), 'text/csv');
+    }
+    return send(res, 404, { error: 'Unknown admin endpoint' });
+  }
+
+  // ---------- Static ----------
+  const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  const full = path.join(PUBLIC_DIR, file);
+  if (!full.startsWith(PUBLIC_DIR) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) return send(res, 404, { error: 'Not found' });
+  const types = { '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  res.writeHead(200, { 'Content-Type': (types[path.extname(full)] || 'text/plain') + '; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+  fs.createReadStream(full).pipe(res);
+});
+server.listen(PORT, () => console.log(`Staff Check-In running on port ${PORT}`));
