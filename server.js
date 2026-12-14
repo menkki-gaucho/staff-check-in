@@ -218,7 +218,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
       return send(res, 200, {
         worksites: db.worksites,
-        employees: db.employees.map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false })),
+        employees: db.employees.map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null })),
         shifts: db.shifts.slice(-2000),
         audit: db.audit.slice(-100),
       });
@@ -253,7 +253,7 @@ const server = http.createServer(async (req, res) => {
       const b = await bodyJson(req);
       if (!b.name || !/^\d{4,6}$/.test(String(b.pin || ''))) return send(res, 400, { error: 'Name and a 4–6 digit PIN required' });
       if (weakPin(b.pin)) return send(res, 400, { error: 'That PIN is too easy to guess — pick another' });
-      const e = { id: crypto.randomUUID(), name: String(b.name).slice(0, 80), role: String(b.role || '').slice(0, 40), pinHash: hashPin(b.pin), active: true };
+      const e = { id: crypto.randomUUID(), name: String(b.name).slice(0, 80), role: String(b.role || '').slice(0, 40), pinHash: hashPin(b.pin), pinPlain: String(b.pin), active: true };
       db.employees.push(e);
       db.audit.push({ at: new Date().toISOString(), action: 'employee-added', detail: e.name });
       save(db); return send(res, 200, { id: e.id, name: e.name, role: e.role });
@@ -278,7 +278,7 @@ const server = http.createServer(async (req, res) => {
           do { pin = String(crypto.randomInt(1000, 10000)); } while (weakPin(pin) || usedPins.has(pin));
         }
         usedPins.add(pin); seen.add(name.toLowerCase());
-        const e = { id: crypto.randomUUID(), name, role, pinHash: hashPin(pin), active: true };
+        const e = { id: crypto.randomUUID(), name, role, pinHash: hashPin(pin), pinPlain: pin, active: true };
         db.employees.push(e);
         added.push({ name, role, pin });
       }
@@ -293,7 +293,7 @@ const server = http.createServer(async (req, res) => {
       const b = await bodyJson(req);
       const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
       if (!/^\d{4,6}$/.test(String(b.pin || '')) || weakPin(b.pin)) return send(res, 400, { error: 'PIN must be 4–6 digits and not easy to guess' });
-      e.pinHash = hashPin(b.pin); clearFails('emp:' + e.id);
+      e.pinHash = hashPin(b.pin); e.pinPlain = String(b.pin); clearFails('emp:' + e.id);
       db.audit.push({ at: new Date().toISOString(), action: 'employee-pin-reset', detail: e.name });
       save(db); return send(res, 200, { ok: true });
     }
@@ -327,7 +327,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/admin/backup.json' && req.method === 'GET') {
       const { managerPinHash, ...rest } = db;
-      const safe = { ...rest, employees: db.employees.map(({ pinHash, ...e }) => e) };
+      const safe = { ...rest, employees: db.employees.map(({ pinHash, pinPlain, ...e }) => e) };
       return send(res, 200, JSON.stringify(safe, null, 2), 'application/json');
     }
     if (url.pathname === '/api/admin/export.csv' && req.method === 'GET') {
