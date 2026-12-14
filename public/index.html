@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Check-In</title>
+<meta name="theme-color" content="#14532d">
+<link rel="manifest" href="/manifest.json">
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f6;color:#14231a}
+header{background:#14532d;color:#fff;padding:14px 16px;font-size:20px;font-weight:700}
+main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+button{font-size:18px;border:0;border-radius:12px;padding:14px 18px;cursor:pointer}
+.big{width:100%;font-size:24px;font-weight:800;padding:22px;background:#16a34a;color:#fff}
+.big:disabled{background:#9ca3af;cursor:not-allowed}
+.emp{display:flex;justify-content:space-between;width:100%;text-align:left;background:#eef4ef;margin:6px 0;font-size:17px}
+.emp.sel{background:#bbf7d0;font-weight:700}
+.pin{font-size:32px;letter-spacing:12px;text-align:center;min-height:44px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keys button{background:#e5e7eb;font-size:22px;padding:16px}
+input,select{font-size:16px;padding:10px;border:1px solid #ccc;border-radius:8px;width:100%;box-sizing:border-box;margin:4px 0 10px}
+.small{font-size:14px;color:#555}.err{color:#b91c1c;font-weight:600}.ok{color:#15803d;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{flex:1;background:#e5e7eb}.tabs button.sel{background:#14532d;color:#fff}
+.rosterRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eee}
+.rosterRow button{font-size:13px;padding:6px 10px;background:#e5e7eb}
+</style></head><body>
+<header>⏰ Staff Check-In</header>
+<main>
+<div class="tabs"><button id="tabEmp" class="sel">Employee</button><button id="tabMgr">Manager</button></div>
+
+<section id="empView">
+  <div class="card"><div id="gps" class="small">Getting your location… allow location when asked. Location is only used when you punch — no continuous tracking.</div>
+  <div id="dist" style="font-size:18px;font-weight:700;margin-top:6px"></div>
+  <button id="refreshLoc" style="width:100%;margin-top:8px;background:#e5e7eb">📍 Refresh location</button></div>
+  <div class="card"><div class="small">1. Tap your name</div><div id="empList"></div></div>
+  <div class="card"><div class="small">2. Enter your PIN</div><div class="pin" id="pinDots"></div>
+  <div class="keys" id="keys"></div></div>
+  <div class="card"><button class="big" id="punchBtn" disabled>CHECK IN / OUT</button>
+  <p id="msg"></p></div>
+</section>
+
+<section id="mgrView" style="display:none">
+  <div class="card" id="mgrLogin">
+    <div class="small">Manager PIN (first time? Set it below — at least 6 digits, you choose it)</div>
+    <input id="mgrPin" type="password" inputmode="numeric" placeholder="Manager PIN (6+ digits)">
+    <button id="mgrGo" style="background:#14532d;color:#fff;width:100%">Open manager view</button>
+    <button id="mgrSetup" style="width:100%;margin-top:8px">First time: set manager PIN</button>
+    <p id="mgrMsg"></p>
+  </div>
+  <div id="mgrPanel" style="display:none">
+    <div class="card"><b>Who's in now</b><div id="liveBoard"></div></div>
+    <div class="card"><b>Workplace (geofence 1 km)</b>
+      <input id="siteName" placeholder="e.g. Gaucho">
+      <button id="useLoc" style="width:100%">📍 Use my current location</button>
+      <div class="small" id="siteCoords"></div>
+      <button id="saveSite" style="background:#14532d;color:#fff;width:100%;margin-top:8px">Save workplace</button>
+      <div id="siteList" class="small"></div></div>
+    <div class="card"><b>Add employee</b>
+      <input id="newName" placeholder="Full name"><input id="newRole" placeholder="Role (optional)">
+      <input id="newPin" type="text" inputmode="numeric" placeholder="4–6 digit PIN (unique per person)">
+      <button id="addEmp" style="background:#14532d;color:#fff;width:100%">Add employee</button>
+      <div id="roster" style="margin-top:8px"></div></div>
+    <div class="card"><b>Hours & payroll</b>
+      <button id="exportCsv" style="width:100%">⬇ Download CSV for payroll (Helsinki time)</button>
+      <button id="backupBtn" style="width:100%;margin-top:8px">⬇ Download backup (JSON, no PINs)</button>
+      <button id="unlockBtn" style="width:100%;margin-top:8px">🔓 Clear PIN lockouts</button>
+      <div id="shiftList" style="margin-top:10px"></div></div>
+  </div>
+</section>
+</main>
+<script>
+let state=null, sel=null, pin='', myPos=null, myAcc=null, prox=null, siteLatLon=null, mgrPin='', mgrData=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadState(){ state=await (await fetch('/api/state')).json(); renderEmps(); updateBtn(); }
+function renderEmps(){ $('empList').innerHTML = state.employees.map(e=>`<button class="emp ${sel===e.id?'sel':''}" onclick="pick('${e.id}')"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}</span></button>`).join('') || '<p class="small">No employees yet — manager adds them in the Manager tab.</p>'; }
+window.pick=id=>{sel=id;pin='';drawPin();renderEmps();updateBtn();};
+function drawPin(){ $('pinDots').textContent='•'.repeat(pin.length); }
+for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','C']){const b=document.createElement('button');b.textContent=k;b.onclick=()=>{if(k==='⌫')pin=pin.slice(0,-1);else if(k==='C')pin='';else if(pin.length<6)pin+=k;drawPin();updateBtn();};$('keys').appendChild(b);}
+function updateBtn(){
+  if(prox&&prox.setupDone){ $('dist').textContent = prox.inRange?`✅ ${prox.distanceM} m from ${prox.siteName} — you can check in/out`:`🚫 ${prox.distanceM} m from ${prox.siteName} — you must be within 1,000 m`; $('dist').className=prox.inRange?'ok':'err'; }
+  else if(prox){ $('dist').textContent='Workplace not set up yet — ask your manager.'; $('dist').className='err'; }
+  $('punchBtn').disabled = !(sel&&pin.length>=4&&prox&&prox.inRange);
+}
+async function checkProximity(){
+  if(!myPos) return;
+  prox=await (await fetch('/api/proximity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat:myPos.lat,lon:myPos.lon})})).json();
+  updateBtn();
+}
+function getLocation(){
+  if(!navigator.geolocation){ $('gps').textContent='This browser has no GPS.'; $('gps').className='err'; return; }
+  $('gps').textContent='Getting your location…';
+  navigator.geolocation.getCurrentPosition(async p=>{
+    myPos={lat:p.coords.latitude,lon:p.coords.longitude}; myAcc=p.coords.accuracy;
+    $('gps').textContent='Location found ✓ (checked only when you punch — no continuous tracking)';
+    await checkProximity();
+  },e=>{ $('gps').textContent='Location blocked. Allow location in your browser settings, then tap Refresh location.'; $('gps').className='err'; },
+  {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+}
+$('refreshLoc').onclick=getLocation;
+$('punchBtn').onclick=async()=>{
+  const e=state.employees.find(x=>x.id===sel);
+  if(!confirm(`Punch in/out for ${e?e.name:''}?`)) return;
+  $('punchBtn').disabled=true;
+  const r=await fetch('/api/punch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:sel,pin,lat:myPos.lat,lon:myPos.lon,accuracy:myAcc})});
+  const j=await r.json();
+  $('msg').textContent = r.ok?`✅ ${j.name}: ${j.action} at ${new Date(j.at).toLocaleTimeString()} (${j.distanceM} m from ${j.siteName})`:'⛔ '+(j.error||'Failed');
+  $('msg').className=r.ok?'ok':'err'; pin='';drawPin(); updateBtn();
+};
+// Manager
+$('tabEmp').onclick=()=>{ $('empView').style.display='';$('mgrView').style.display='none';$('tabEmp').classList.add('sel');$('tabMgr').classList.remove('sel'); };
+$('tabMgr').onclick=()=>{ $('empView').style.display='none';$('mgrView').style.display='';$('tabMgr').classList.add('sel');$('tabEmp').classList.remove('sel'); };
+$('mgrSetup').onclick=async()=>{ const p=$('mgrPin').value; const r=await fetch('/api/admin/setup-manager',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p})}); $('mgrMsg').textContent=r.ok?'Manager PIN set. Now tap Open manager view.':(await r.json()).error; };
+async function mgrFetch(path,opts={}){ opts.headers={...(opts.headers||{}),'x-manager-pin':mgrPin,'Content-Type':'application/json'}; return fetch(path,opts); }
+async function loadManager(){
+  const r=await mgrFetch('/api/admin/overview');
+  if(!r.ok){ $('mgrMsg').textContent=(await r.json()).error||'Wrong manager PIN'; return false; }
+  mgrData=await r.json();
+  $('mgrLogin').style.display='none';$('mgrPanel').style.display='';
+  const open=mgrData.shifts.filter(s=>!s.checkOut);
+  $('liveBoard').innerHTML=open.map(s=>{const e=mgrData.employees.find(x=>x.id===s.employeeId)||{};const hrs=(Date.now()-new Date(s.checkIn))/3600000;return `<div>🟢 ${esc(e.name||'')} since ${new Date(s.checkIn).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${hrs>16?' ⚠️ over 16 h — forgotten check-out?':''}</div>`;}).join('')||'<span class="small">Nobody checked in.</span>';
+  $('siteList').innerHTML=mgrData.worksites.map(w=>`${esc(w.name)} — ${w.lat.toFixed(4)}, ${w.lon.toFixed(4)} · ${w.radiusM||1000} m`).join('<br>');
+  $('roster').innerHTML=mgrData.employees.map(e=>`<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}${e.active?'':' (inactive)'}</span><span><button onclick="resetPin('${e.id}','${esc(e.name)}')">Reset PIN</button> <button onclick="toggleActive('${e.id}',${!e.active})">${e.active?'Deactivate':'Reactivate'}</button></span></div>`).join('');
+  $('shiftList').innerHTML='<table><tr><th>Who</th><th>In</th><th>Out</th><th>Hrs</th></tr>'+mgrData.shifts.slice(-50).reverse().map(s=>{const e=mgrData.employees.find(x=>x.id===s.employeeId)||{};const hrs=s.checkOut?((new Date(s.checkOut)-new Date(s.checkIn))/3600000).toFixed(2):'—';return `<tr><td>${esc(e.name||'')}</td><td>${new Date(s.checkIn).toLocaleString()}</td><td>${s.checkOut?new Date(s.checkOut).toLocaleString():'🟢'}</td><td>${hrs}</td></tr>`;}).join('')+'</table>';
+  return true;
+}
+window.resetPin=async(id,name)=>{ const p=prompt(`New 4–6 digit PIN for ${name}:`); if(!p)return;
+  const r=await mgrFetch('/api/admin/employee/pin',{method:'POST',body:JSON.stringify({id,pin:p})});
+  alert(r.ok?'PIN reset — give them the new PIN':(await r.json()).error); };
+window.toggleActive=async(id,active)=>{ await mgrFetch('/api/admin/employee/active',{method:'POST',body:JSON.stringify({id,active})}); await loadState(); await loadManager(); };
+$('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; await loadManager(); };
+$('useLoc').onclick=()=>{ if(!myPos){alert('No GPS yet — tap Refresh location first, while standing at the workplace');return;} siteLatLon=myPos; $('siteCoords').textContent=`${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}`; };
+$('saveSite').onclick=async()=>{ if(!siteLatLon){alert('Tap Use my current location first, while standing at the workplace');return;}
+  const r=await mgrFetch('/api/admin/worksite',{method:'POST',body:JSON.stringify({name:$('siteName').value||'Workplace',lat:siteLatLon.lat,lon:siteLatLon.lon})});
+  alert(r.ok?'Workplace saved':'Failed'); await loadState(); await checkProximity(); await loadManager(); };
+$('addEmp').onclick=async()=>{ const r=await mgrFetch('/api/admin/employee',{method:'POST',body:JSON.stringify({name:$('newName').value,role:$('newRole').value,pin:$('newPin').value})});
+  alert(r.ok?'Employee added — give them their PIN':(await r.json()).error);
+  $('newName').value='';$('newRole').value='';$('newPin').value='';
+  await loadState(); await loadManager(); };
+async function download(path,filename){ const r=await mgrFetch(path); if(!r.ok){alert('Failed');return;}
+  const blob=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); }
+$('exportCsv').onclick=()=>download('/api/admin/export.csv','hours.csv');
+$('backupBtn').onclick=()=>download('/api/admin/backup.json','staff-check-in-backup.json');
+$('unlockBtn').onclick=async()=>{ const r=await mgrFetch('/api/admin/unlock',{method:'POST',body:'{}'}); alert(r.ok?'PIN lockouts cleared':'Failed'); };
+loadState(); getLocation();
+</script></body></html>
