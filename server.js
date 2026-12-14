@@ -293,10 +293,15 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/admin/employee/pin' && req.method === 'POST') {
       const b = await bodyJson(req);
       const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
-      if (!/^\d{4,6}$/.test(String(b.pin || '')) || weakPin(b.pin)) return send(res, 400, { error: 'PIN must be 4–6 digits and not easy to guess' });
-      e.pinHash = hashPin(b.pin); e.pinPlain = String(b.pin); clearFails('emp:' + e.id);
+      let pin = String(b.pin || '');
+      if (pin === 'RANDOM') {
+        do { pin = String(crypto.randomInt(1000, 10000)); } while (weakPin(pin));
+      } else if (!/^\d{4,6}$/.test(pin) || weakPin(pin)) {
+        return send(res, 400, { error: 'PIN must be 4–6 digits and not easy to guess' });
+      }
+      e.pinHash = hashPin(pin); e.pinPlain = pin; clearFails('emp:' + e.id);
       db.audit.push({ at: new Date().toISOString(), action: 'employee-pin-reset', detail: e.name });
-      save(db); return send(res, 200, { ok: true });
+      save(db); return send(res, 200, { ok: true, pin });
     }
     if (url.pathname === '/api/admin/employee/active' && req.method === 'POST') {
       const b = await bodyJson(req);
