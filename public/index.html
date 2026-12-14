@@ -27,7 +27,10 @@ button:active{transform:scale(.97);box-shadow:0 1px 3px rgba(20,60,35,.18)}
 input,select{font-size:16px;padding:12px;border:2px solid #dbe7dd;border-radius:12px;width:100%;margin:4px 0 10px;background:#fbfdfb;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
 input:focus,select:focus{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18);background:#fff}
 .small{font-size:14px;color:#5b6b5f}.err{color:#dc2626;font-weight:700}.ok{color:#16a34a;font-weight:700}
-#gpsCard{border-left:6px solid #22c55e}
+#gpsCard{border-left:6px solid #22c55e;padding:10px 14px;margin-bottom:10px}
+#gpsCard .small{font-size:12.5px;line-height:1.35}
+#refreshLoc{margin-top:6px;background:#e5e7eb;font-size:14px;padding:7px 14px;border-radius:999px;box-shadow:none;font-weight:600}
+#empList{max-height:264px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #eef3ee;padding:7px 6px;text-align:left}
 th{color:#14532d}
 .tabs{display:flex;gap:6px;margin-bottom:16px;background:#e2e8f0;padding:5px;border-radius:999px;box-shadow:inset 0 1px 4px rgba(20,60,35,.12)}
@@ -47,11 +50,11 @@ th{color:#14532d}
 
 <section id="empView">
   <div class="card" id="gpsCard"><div id="gps" class="small">Getting your location… allow location when asked. Location is only used when you punch — no continuous tracking.</div>
-  <div id="dist" style="font-size:18px;font-weight:700;margin-top:6px"></div>
-  <button id="refreshLoc" style="width:100%;margin-top:8px;background:#e5e7eb">📍 Refresh location</button></div>
-  <div class="card"><div class="small">1. Tap your name</div><input id="empSearch" type="search" placeholder="🔎 Search your name…" autocomplete="off"><div id="empList"></div></div>
-  <div class="card"><div class="small">2. Enter your PIN</div><div class="pin" id="pinDots"></div>
+  <div id="dist" style="font-size:15px;font-weight:700;margin-top:3px"></div>
+  <button id="refreshLoc">📍 Refresh location</button></div>
+  <div class="card"><div class="small">1. Enter your PIN</div><div class="pin" id="pinDots"></div>
   <div class="keys" id="keys"></div></div>
+  <div class="card"><div class="small">2. Tap your name</div><input id="empSearch" type="search" placeholder="🔎 Search your name…" autocomplete="off"><div id="empList"></div></div>
   <div class="card"><button class="big" id="punchBtn" disabled>CHECK IN / OUT</button>
   <p id="msg"></p></div>
 </section>
@@ -99,7 +102,7 @@ const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).joi
 function renderEmps(){ const list=state.employees.filter(e=>!searchQ||fold(e.name).includes(searchQ)||fold(e.role).includes(searchQ));
   $('empList').innerHTML = list.map(e=>`<button class="emp ${sel===e.id?'sel':''}" onclick="pick('${e.id}')"><span class="ava">${esc(initials(e.name))}</span><span class="who">${esc(e.name)}${e.role?' · '+esc(e.role):''}</span>${sel===e.id?'<span>✔</span>':''}</button>`).join('') || (state.employees.length?'<p class="small">No name matches — check the spelling.</p>':'<p class="small">No employees yet — manager adds them in the Manager tab.</p>'); }
 $('empSearch').addEventListener('input',e=>{ searchQ=fold(e.target.value.trim()); renderEmps(); });
-window.pick=id=>{sel=id;pin='';drawPin();renderEmps();updateBtn();};
+window.pick=id=>{sel=id;drawPin();renderEmps();updateBtn();};
 function drawPin(){ $('pinDots').textContent='•'.repeat(pin.length); }
 for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','C']){const b=document.createElement('button');b.textContent=k;if(k==='⌫'||k==='C')b.className='util';b.onclick=()=>{if(k==='⌫')pin=pin.slice(0,-1);else if(k==='C')pin='';else if(pin.length<6)pin+=k;drawPin();updateBtn();};$('keys').appendChild(b);}
 function updateBtn(){
