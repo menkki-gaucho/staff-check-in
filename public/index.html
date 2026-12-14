@@ -85,6 +85,9 @@ th{color:#14532d}
       <textarea id="bulkText" rows="8" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #dbe7dd;border-radius:12px" placeholder="Anna Example; Chef&#10;Ben Example; Bar; 4821&#10;Cara Example"></textarea>
       <button id="bulkAdd" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Add everyone in the list</button>
       <pre id="bulkResult" style="white-space:pre-wrap;font-size:14px"></pre></div>
+    <div class="card"><b>📦 Archive</b>
+      <div class="small">People who have left. Their hours stay saved here and in the payroll CSV.</div>
+      <div id="archiveList" style="margin-top:8px"></div></div>
     <div class="card"><b>Hours & payroll</b>
       <button id="exportCsv" style="width:100%">⬇ Download CSV for payroll (Helsinki time)</button>
       <button id="backupBtn" style="width:100%;margin-top:8px">⬇ Download backup (JSON, no PINs)</button>
@@ -153,7 +156,8 @@ async function loadManager(){
   const open=mgrData.shifts.filter(s=>!s.checkOut);
   $('liveBoard').innerHTML=open.map(s=>{const e=mgrData.employees.find(x=>x.id===s.employeeId)||{};const hrs=(Date.now()-new Date(s.checkIn))/3600000;return `<div>🟢 ${esc(e.name||'')} since ${new Date(s.checkIn).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${hrs>16?' ⚠️ over 16 h — forgotten check-out?':''}</div>`;}).join('')||'<span class="small">Nobody checked in.</span>';
   $('siteList').innerHTML=mgrData.worksites.map(w=>`<div>${esc(w.name)} — ${w.lat.toFixed(4)}, ${w.lon.toFixed(4)} · ${w.radiusM||1000} m <button onclick="setRadius('${w.id}','${esc(w.name)}',${w.radiusM||1000})">Radius</button> <button onclick="deleteSite('${w.id}','${esc(w.name)}')">Delete</button></div>`).join('')||'<span class="small">No workplace saved yet.</span>';
-  $('roster').innerHTML=mgrData.employees.map(e=>`<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}${e.active?'':' (inactive)'}<br><span class="small">PIN: ${e.pin?`<b style="font-size:16px;color:#14532d">${esc(e.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span></span><span>${e.pin?`<button onclick="copyPin('${esc(e.name)}','${esc(e.pin)}')">📋 Copy</button> `:''}<button onclick="resetPin('${e.id}','${esc(e.name)}')">Reset PIN</button> <button onclick="toggleActive('${e.id}',${!e.active})">${e.active?'Deactivate':'Reactivate'}</button> <button style="background:#fee2e2;color:#b91c1c" onclick="deleteEmp('${e.id}','${esc(e.name)}')">🗑 Delete</button></span></div>`).join('');
+  $('roster').innerHTML=mgrData.employees.map(e=>`<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}${e.active?'':' (inactive)'}<br><span class="small">PIN: ${e.pin?`<b style="font-size:16px;color:#14532d">${esc(e.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span></span><span>${e.pin?`<button onclick="copyPin('${esc(e.name)}','${esc(e.pin)}')">📋 Copy</button> `:''}<button onclick="resetPin('${e.id}','${esc(e.name)}')">Reset PIN</button> <button onclick="toggleActive('${e.id}',${!e.active})">${e.active?'Deactivate':'Reactivate'}</button> <button style="background:#fef3c7;color:#92400e" onclick="deleteEmp('${e.id}','${esc(e.name)}')">📦 Archive</button></span></div>`).join('');
+  $('archiveList').innerHTML=(mgrData.archived||[]).map(e=>{ const sh=mgrData.shifts.filter(s=>s.employeeId===e.id); const closed=sh.filter(s=>s.checkOut); const totH=closed.reduce((a,s)=>a+(new Date(s.checkOut)-new Date(s.checkIn))/3600000,0); const last=sh.length?new Date(sh[sh.length-1].checkIn).toLocaleDateString():'—'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}<br><span class="small">${sh.length} shift${sh.length===1?'':'s'} · ${totH.toFixed(2).replace('.',',')} h total · last in ${last}${e.pin?` · PIN ${esc(e.pin)}`:''}</span></span><span><button onclick="restoreEmp('${e.id}','${esc(e.name)}')">↩ Restore</button></span></div>`; }).join('')||'<span class="small">Nobody archived yet.</span>';
   $('shiftList').innerHTML='<table><tr><th>Who</th><th>In</th><th>Out</th><th>Hrs</th></tr>'+mgrData.shifts.slice(-50).reverse().map(s=>{const e=mgrData.employees.find(x=>x.id===s.employeeId)||{};const hrs=s.checkOut?((new Date(s.checkOut)-new Date(s.checkIn))/3600000).toFixed(2):'—';return `<tr><td>${esc(e.name||'')}</td><td>${new Date(s.checkIn).toLocaleString()}</td><td>${s.checkOut?new Date(s.checkOut).toLocaleString():'🟢'}</td><td>${hrs}</td></tr>`;}).join('')+'</table>';
   return true;
 }
@@ -163,10 +167,14 @@ window.deleteSite=async(id,name)=>{ if(!confirm(`Delete workplace "${name}"? Sta
 window.setRadius=async(id,name,cur)=>{ const v=prompt(`Punch radius for ${name} in metres (100-2000):`,cur); if(!v)return;
   const r=await mgrFetch('/api/admin/worksite/radius',{method:'POST',body:JSON.stringify({id,radiusM:Number(v)})});
   alert(r.ok?'Radius saved':(await r.json()).error); await loadState(); await checkProximity(); await loadManager(); };
-window.deleteEmp=async(id,name)=>{ if(!confirm(`Delete ${name} from the roster?\n\nThey will disappear from the list and can no longer check in. Their past shifts stay in the payroll reports under their name, and you can re-add them later if they return.`))return;
+window.deleteEmp=async(id,name)=>{ if(!confirm(`Move ${name} to the archive?\n\nThey leave the active list and can no longer check in, but all their work hours stay saved in the Archive list and the payroll reports. You can restore them from the archive if they return.`))return;
   const r=await mgrFetch('/api/admin/employee/delete',{method:'POST',body:JSON.stringify({id})});
   if(!r.ok){alert((await r.json()).error||'Failed');return;}
-  showBanner(`🗑 ${name} deleted`,true); await loadState(); await loadManager(); };
+  showBanner(`📦 ${name} moved to archive`,true); await loadState(); await loadManager(); };
+window.restoreEmp=async(id,name)=>{ if(!confirm(`Restore ${name} to the active roster? They can check in again with their PIN.`))return;
+  const r=await mgrFetch('/api/admin/employee/restore',{method:'POST',body:JSON.stringify({id})});
+  if(!r.ok){alert((await r.json()).error||'Failed');return;}
+  showBanner(`✅ ${name} restored to the roster`,true); await loadState(); await loadManager(); };
 window.copyPin=async(name,pin)=>{ const text=`Hi ${name}! Your staff check-in PIN is ${pin}. Check in and out here: https://kello.gaucho.fi — please keep your PIN to yourself.`;
   try{ await navigator.clipboard.writeText(text); }
   catch(_){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
