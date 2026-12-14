@@ -76,6 +76,10 @@ function haversineM(lat1, lon1, lat2, lon2) {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return Math.round(2 * R * Math.asin(Math.sqrt(a)));
 }
+// Public distance is coarse (nearest 50 m) so the proximity endpoint cannot
+// be used as an exact oracle to triangulate the workplace or calibrate a
+// spoofed GPS position. Exact distances stay in the manager CSV/audit.
+function coarseM(d){ return Math.round(d/50)*50; }
 function nearestSite(db, lat, lon) {
   let best = null;
   for (const w of db.worksites) {
@@ -138,7 +142,7 @@ const server = http.createServer(async (req, res) => {
     const near = nearestSite(db, b.lat, b.lon);
     if (!near) return send(res, 200, { setupDone: false });
     const radius = near.site.radiusM || RADIUS_M;
-    return send(res, 200, { setupDone: true, siteName: near.site.name, distanceM: near.dist, radiusM: radius, inRange: near.dist <= radius });
+    return send(res, 200, { setupDone: true, siteName: near.site.name, distanceM: coarseM(near.dist), radiusM: radius, inRange: near.dist <= radius });
   }
 
   if (url.pathname === '/api/punch' && req.method === 'POST') {
@@ -160,7 +164,7 @@ const server = http.createServer(async (req, res) => {
     if (!near) return send(res, 400, { error: 'No workplace set up yet. Ask your manager.' });
     const { site, dist } = near;
     const radius = site.radiusM || RADIUS_M;
-    if (dist > radius) return send(res, 403, { error: `Too far from ${site.name}: ${dist} m away. You must be within ${radius} m to check in/out.`, distanceM: dist });
+    if (dist > radius) return send(res, 403, { error: `Too far from ${site.name}: about ${coarseM(dist)} m away. You must be within ${radius} m to check in/out.`, distanceM: coarseM(dist) });
 
     const now = new Date();
     const openShift = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
@@ -176,7 +180,7 @@ const server = http.createServer(async (req, res) => {
       openShift.checkOutDistanceM = dist;
       openShift.checkOutAccuracyM = typeof b.accuracy === 'number' ? Math.round(b.accuracy) : null;
       save(db);
-      return send(res, 200, { action: 'checked-out', at: openShift.checkOut, distanceM: dist, name: emp.name, siteName: site.name });
+      return send(res, 200, { action: 'checked-out', at: openShift.checkOut, distanceM: coarseM(dist), name: emp.name, siteName: site.name });
     }
     const lastOut = db.shifts.filter(s => s.employeeId === emp.id && s.checkOut)
       .sort((a, z) => new Date(z.checkOut) - new Date(a.checkOut))[0];
@@ -191,7 +195,7 @@ const server = http.createServer(async (req, res) => {
       checkOutAccuracyM: null, note: '',
     };
     db.shifts.push(shift); save(db);
-    return send(res, 200, { action: 'checked-in', at: shift.checkIn, distanceM: dist, name: emp.name, siteName: site.name });
+    return send(res, 200, { action: 'checked-in', at: shift.checkIn, distanceM: coarseM(dist), name: emp.name, siteName: site.name });
   }
 
   // ---------- Manager API ----------
@@ -226,6 +230,24 @@ const server = http.createServer(async (req, res) => {
       db.worksites.push(w);
       db.audit.push({ at: new Date().toISOString(), action: 'worksite-added', detail: w.name });
       save(db); return send(res, 200, w);
+    }
+    if (url.pathname === '/api/admin/worksite/delete' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const i = db.worksites.findIndex(w => w.id === b.id);
+      if (i < 0) return send(res, 404, { error: 'Worksite not found' });
+      const [removed] = db.worksites.splice(i, 1);
+      db.audit.push({ at: new Date().toISOString(), action: 'worksite-deleted', detail: removed.name });
+      save(db); return send(res, 200, { ok: true, removed: removed.name, worksitesLeft: db.worksites.length });
+    }
+    if (url.pathname === '/api/admin/worksite/radius' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const w = db.worksites.find(x => x.id === b.id);
+      if (!w) return send(res, 404, { error: 'Worksite not found' });
+      const r = Math.round(Number(b.radiusM));
+      if (!Number.isFinite(r) || r < 100 || r > 2000) return send(res, 400, { error: 'Radius must be 100-2000 m' });
+      w.radiusM = r;
+      db.audit.push({ at: new Date().toISOString(), action: 'worksite-radius-changed', detail: `${w.name}: ${r} m` });
+      save(db); return send(res, 200, { ok: true, radiusM: r });
     }
     if (url.pathname === '/api/admin/employee' && req.method === 'POST') {
       const b = await bodyJson(req);
