@@ -45,6 +45,16 @@ th{color:#14532d}
 </style></head><body>
 <header>⏰ Staff Check-In</header>
 <div id="banner"></div>
+<div id="pinModal" style="display:none;position:fixed;inset:0;background:rgba(20,40,25,.45);z-index:60;align-items:center;justify-content:center;padding:18px">
+  <div style="background:#fff;border-radius:16px;padding:20px;max-width:340px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
+    <b id="pinModalTitle" style="font-size:17px">Reset PIN</b>
+    <div class="small" style="margin:6px 0 10px">Type a new PIN yourself, or let the app pick a random one.</div>
+    <input id="pinModalInput" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="New PIN (4–6 digits)" style="width:100%;font-size:20px;text-align:center;letter-spacing:4px;box-sizing:border-box">
+    <button class="primary" style="width:100%;margin-top:10px" onclick="saveTypedPin()">✓ Use this PIN</button>
+    <button style="width:100%;margin-top:8px;background:#dcfce7;color:#14532d" onclick="saveRandomPin()">🎲 Random PIN instead</button>
+    <button style="width:100%;margin-top:8px" onclick="closePinModal()">Cancel</button>
+  </div>
+</div>
 <main>
 <div class="tabs"><button id="tabEmp" class="sel">Employee</button><button id="tabMgr">Manager</button></div>
 
@@ -179,9 +189,16 @@ window.copyPin=async(name,pin)=>{ const text=`Hi ${name}! Your staff check-in PI
   try{ await navigator.clipboard.writeText(text); }
   catch(_){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
   showBanner(`📋 Copied ${name}'s PIN — paste it into WhatsApp`, true); };
-window.resetPin=async(id,name)=>{ const p=prompt(`New 4–6 digit PIN for ${name}:`); if(!p)return;
-  const r=await mgrFetch('/api/admin/employee/pin',{method:'POST',body:JSON.stringify({id,pin:p})});
-  alert(r.ok?'PIN reset — the new PIN now shows in the list':(await r.json()).error); if(r.ok) await loadManager(); };
+let pinTarget=null;
+window.resetPin=(id,name)=>{ pinTarget={id,name}; $('pinModalTitle').textContent=`Reset PIN — ${name}`; $('pinModalInput').value=''; $('pinModal').style.display='flex'; setTimeout(()=>$('pinModalInput').focus(),60); };
+window.closePinModal=()=>{ $('pinModal').style.display='none'; pinTarget=null; };
+async function submitPin(pin){ if(!pinTarget)return; const t=pinTarget;
+  const r=await mgrFetch('/api/admin/employee/pin',{method:'POST',body:JSON.stringify({id:t.id,pin})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){ alert(d.error||'Failed'); return; }
+  closePinModal(); showBanner(`🔑 New PIN for ${t.name}: ${d.pin} — tap 📋 Copy in the list to share it`, true); await loadManager(); }
+window.saveTypedPin=()=>{ const p=$('pinModalInput').value.trim(); if(!/^\d{4,6}$/.test(p)){ alert('PIN must be 4–6 digits'); return; } submitPin(p); };
+window.saveRandomPin=()=>submitPin('RANDOM');
 window.toggleActive=async(id,active)=>{ await mgrFetch('/api/admin/employee/active',{method:'POST',body:JSON.stringify({id,active})}); await loadState(); await loadManager(); };
 $('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; await loadManager(); };
 $('useLoc').onclick=()=>{ if(!myPos){alert('No GPS yet — tap Refresh location first, while standing at the workplace');return;} siteLatLon=myPos; $('siteCoords').textContent=`${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}`; };
