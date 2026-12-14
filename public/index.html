@@ -80,6 +80,11 @@ th{color:#14532d}
       <input id="newPin" type="text" inputmode="numeric" placeholder="4–6 digit PIN (unique per person)">
       <button id="addEmp" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">Add employee</button>
       <div id="roster" style="margin-top:8px"></div></div>
+    <div class="card"><b>Add many at once</b>
+      <p class="small">One person per line: <b>Name; Role; PIN</b> — role and PIN optional. Leave the PIN out and a random 4-digit PIN is generated. Names already on the roster are skipped, never duplicated.</p>
+      <textarea id="bulkText" rows="8" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #dbe7dd;border-radius:12px" placeholder="Anna Example; Chef&#10;Ben Example; Bar; 4821&#10;Cara Example"></textarea>
+      <button id="bulkAdd" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Add everyone in the list</button>
+      <pre id="bulkResult" style="white-space:pre-wrap;font-size:14px"></pre></div>
     <div class="card"><b>Hours & payroll</b>
       <button id="exportCsv" style="width:100%">⬇ Download CSV for payroll (Helsinki time)</button>
       <button id="backupBtn" style="width:100%;margin-top:8px">⬇ Download backup (JSON, no PINs)</button>
@@ -173,6 +178,17 @@ $('addEmp').onclick=async()=>{ const r=await mgrFetch('/api/admin/employee',{met
   await loadState(); await loadManager(); };
 async function download(path,filename){ const r=await mgrFetch(path); if(!r.ok){alert('Failed');return;}
   const blob=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); }
+$('bulkAdd').onclick=async()=>{ const text=$('bulkText').value.trim(); if(!text){alert('Paste the names first');return;}
+  const count=text.split(/\r?\n/).filter(s=>s.trim()).length;
+  if(!confirm(`Add up to ${count} people? Names already on the roster will be skipped.`))return;
+  const r=await mgrFetch('/api/admin/employee/bulk',{method:'POST',body:JSON.stringify({text})});
+  const j=await r.json();
+  if(!r.ok){alert(j.error||'Failed');return;}
+  let out=`✅ Added ${j.added.length}. SAVE THIS LIST NOW — PINs are shown only once:\n`+j.added.map(e=>`${e.name}${e.role?' ('+e.role+')':''} — PIN ${e.pin}`).join('\n');
+  if(j.skipped.length) out+=`\n\nSkipped ${j.skipped.length}:\n`+j.skipped.map(s=>`${s.line} — ${s.reason}`).join('\n');
+  $('bulkResult').textContent=out; $('bulkText').value='';
+  showBanner(`✅ Added ${j.added.length} employees`,true);
+  await loadState(); await loadManager(); };
 $('exportCsv').onclick=()=>download('/api/admin/export.csv','hours.csv');
 $('backupBtn').onclick=()=>download('/api/admin/backup.json','staff-check-in-backup.json');
 $('unlockBtn').onclick=async()=>{ const r=await mgrFetch('/api/admin/unlock',{method:'POST',body:'{}'}); alert(r.ok?'PIN lockouts cleared':'Failed'); };
