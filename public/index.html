@@ -30,7 +30,7 @@ input:focus,select:focus{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,9
 #gpsCard{border-left:6px solid #22c55e;padding:10px 14px;margin-bottom:10px}
 #gpsCard .small{font-size:12.5px;line-height:1.35}
 #refreshLoc{margin-top:6px;background:#e5e7eb;font-size:14px;padding:7px 14px;border-radius:999px;box-shadow:none;font-weight:600}
-#empList{max-height:264px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#empList{max-height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #eef3ee;padding:7px 6px;text-align:left}
 th{color:#14532d}
 .tabs{display:flex;gap:6px;margin-bottom:16px;background:#e2e8f0;padding:5px;border-radius:999px;box-shadow:inset 0 1px 4px rgba(20,60,35,.12)}
@@ -52,9 +52,9 @@ th{color:#14532d}
   <div class="card" id="gpsCard"><div id="gps" class="small">Getting your location… allow location when asked. Location is only used when you punch — no continuous tracking.</div>
   <div id="dist" style="font-size:15px;font-weight:700;margin-top:3px"></div>
   <button id="refreshLoc">📍 Refresh location</button></div>
-  <div class="card"><div class="small">1. Enter your PIN</div><div class="pin" id="pinDots"></div>
+  <div class="card"><div class="small">1. Tap your name</div><input id="empSearch" type="search" placeholder="🔎 Search your name…" autocomplete="off"><div id="empList"></div></div>
+  <div class="card"><div class="small">2. Enter your PIN</div><div class="pin" id="pinDots"></div>
   <div class="keys" id="keys"></div></div>
-  <div class="card"><div class="small">2. Tap your name</div><input id="empSearch" type="search" placeholder="🔎 Search your name…" autocomplete="off"><div id="empList"></div></div>
   <div class="card"><button class="big" id="punchBtn" disabled>CHECK IN / OUT</button>
   <p id="msg"></p></div>
 </section>
