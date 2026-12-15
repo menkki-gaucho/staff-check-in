@@ -98,11 +98,13 @@ th{color:#c6a45f}
   <div class="card" id="mgrLogin">
     <div class="small" id="mgrLoginLabel">Manager PIN (first time? Set it below — at least 6 digits, you choose it)</div>
     <input id="mgrPin" type="password" inputmode="numeric" placeholder="Manager PIN (6+ digits)">
+    <div class="keys" id="mgrKeys"></div>
     <button id="mgrGo" style="background:linear-gradient(135deg,#c6a45f,#a8823f);color:#243b1b;width:100%;font-weight:800">Open manager view</button>
     <button id="mgrSetup" style="width:100%;margin-top:8px">First time: set manager PIN</button>
     <p id="mgrMsg"></p>
   </div>
   <div id="mgrPanel" style="display:none">
+    <div style="text-align:right;margin-bottom:8px"><span class="small" id="mgrUpdated" style="margin-right:8px"></span><button id="mgrLogout" style="font-size:13px;padding:7px 12px">Log out</button></div>
     <div class="card"><b>Who's in now</b><div id="liveBoard"></div></div>
     <div class="card"><b>Recent check-outs</b><div id="recentOuts"></div></div>
     <div class="card"><b>Add employee</b>
@@ -161,6 +163,7 @@ window.pick=id=>{sel=id;const pe=state.employees.find(x=>x.id===id);$('punchAs')
 function drawPin(){ $('pinDots').innerHTML='<span>'+'•'.repeat(pin.length)+'</span>'+(pin.length<4?`<span style="color:#3d5527">${'•'.repeat(4-pin.length)}</span>`:''); }
 for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','C']){const b=document.createElement('button');b.textContent=k;if(k==='⌫'||k==='C')b.className='util';b.onclick=()=>{if(k==='⌫')pin=pin.slice(0,-1);else if(k==='C')pin='';else if(pin.length<6)pin+=k;drawPin();updateBtn();};$('keys').appendChild(b);}
 $('punchIn').onclick=()=>doPunch('in'); $('punchOut').onclick=()=>doPunch('out');
+for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','C']){const b=document.createElement('button');b.textContent=k;if(k==='⌫'||k==='C')b.className='util';b.onclick=()=>{const inp=$('mgrPin');if(k==='⌫')inp.value=inp.value.slice(0,-1);else if(k==='C')inp.value='';else if(inp.value.length<12)inp.value+=k;};$('mgrKeys').appendChild(b);}
 function updateBtn(){
   if(prox&&prox.setupDone){ $('dist').textContent = prox.inRange?`✅ ${prox.distanceM} m from ${prox.siteName} — you can check in/out`:`🚫 ${prox.distanceM} m from ${prox.siteName} — you must be within ${Number(prox.radiusM||1000).toLocaleString('en-GB')} m`; $('dist').className=prox.inRange?'ok':'err'; }
   const hint=$('punchHint'); if(hint){ hint.textContent = !sel ? '👆 First tap your name above' : pin.length<4 ? '🔢 Now enter your PIN' : !prox ? '📍 Waiting for your location…' : !prox.setupDone ? '⚠️ No workplace is set up yet — tell your manager' : !prox.inRange ? `🚫 Too far from ${prox.siteName} to punch` : '✅ Ready — green to check in, orange to check out'; }
@@ -238,8 +241,10 @@ $('mgrSetup').onclick=async()=>{ const p=$('mgrPin').value; const r=await fetch(
 async function mgrFetch(path,opts={}){ opts.headers={...(opts.headers||{}),'x-manager-pin':mgrPin,'Content-Type':'application/json'}; return fetch(path,opts); }
 async function loadManager(){
   const r=await mgrFetch('/api/admin/overview');
-  if(!r.ok){ const em=(await r.json()).error||'Wrong manager PIN'; $('mgrMsg').textContent=em; showBanner('⛔ '+em,false); return false; }
+  if(!r.ok){ const em=(await r.json()).error||'Wrong manager PIN'; $('mgrMsg').textContent=em; showBanner('⛔ '+em,false); try{sessionStorage.removeItem('mgrPin');}catch(_){} return false; }
+  try{ sessionStorage.setItem('mgrPin', mgrPin); }catch(_){}
   mgrData=await r.json();
+  $('mgrUpdated').textContent='Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
   $('mgrLogin').style.display='none';$('mgrPanel').style.display='';
   const allEmps=mgrData.employees.concat(mgrData.archived||[]);
   const open=mgrData.shifts.filter(s=>!s.checkOut);
@@ -314,6 +319,9 @@ window.saveFixShift=async()=>{ if(!fixTarget)return; const v=$('fixWhen').value;
   const d=await r.json().catch(()=>({})); if(!r.ok){alert(d.error||'Failed');return;}
   closeFixModal(); showBanner('✅ Shift closed — hours fixed',true); await loadManager(); };
 $('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; await loadManager(); };
+$('mgrLogout').onclick=()=>{ mgrPin=''; mgrData=null; try{sessionStorage.removeItem('mgrPin');}catch(_){} $('mgrPin').value=''; $('mgrPanel').style.display='none'; $('mgrLogin').style.display=''; $('mgrMsg').textContent='Logged out.'; };
+setInterval(()=>{ if(mgrPin && mgrData && $('mgrPanel').style.display!=='none' && !document.hidden) loadManager(); }, 60000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && mgrPin && mgrData && $('mgrPanel').style.display!=='none') loadManager(); });
 $('useLoc').onclick=()=>{ if(!myPos){alert('No GPS yet — tap Refresh location first, while standing at the workplace');return;} siteLatLon=myPos; $('siteCoords').textContent=`${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}`; };
 $('saveSite').onclick=async()=>{ if(!siteLatLon){alert('Tap Use my current location first, while standing at the workplace');return;}
   const r=await mgrFetch('/api/admin/worksite',{method:'POST',body:JSON.stringify({name:$('siteName').value||'Workplace',lat:siteLatLon.lat,lon:siteLatLon.lon})});
@@ -347,4 +355,5 @@ $('exportCsv').onclick=()=>download('/api/admin/export.csv','hours.csv');
 $('backupBtn').onclick=()=>download('/api/admin/backup.json','staff-check-in-backup.json');
 $('unlockBtn').onclick=async()=>{ const r=await mgrFetch('/api/admin/unlock',{method:'POST',body:'{}'}); alert(r.ok?'PIN lockouts cleared':'Failed'); };
 drawPin(); loadState(); getLocation();
+try{ const savedPin=sessionStorage.getItem('mgrPin'); if(savedPin){ mgrPin=savedPin; $('tabMgr').click(); loadManager(); } }catch(_){}
 </script></body></html>
