@@ -104,7 +104,7 @@ th{color:#c6a45f}
     <p id="mgrMsg"></p>
   </div>
   <div id="mgrPanel" style="display:none">
-    <div style="text-align:right;margin-bottom:8px"><span class="small" id="mgrUpdated" style="margin-right:8px"></span><button id="mgrLogout" style="font-size:13px;padding:7px 12px">Log out</button></div>
+    <div style="text-align:right;margin-bottom:8px"><span class="small" id="mgrUpdated" style="margin-right:8px"></span><button id="mgrSound" style="font-size:13px;padding:7px 12px;margin-right:6px">🔊 Sound on</button><button id="mgrLogout" style="font-size:13px;padding:7px 12px">Log out</button></div>
     <div class="card"><b>Who's in now</b><div id="liveBoard"></div></div>
     <div class="card"><b>Recent check-outs</b><div id="recentOuts"></div></div>
     <div class="card" id="flagCard" style="display:none;background:#2b1a16;border-color:#7a3b2e"><b style="color:#eda08d">⚠️ Shared-phone punches</b><div id="flagSummary"></div></div>
@@ -144,6 +144,8 @@ th{color:#c6a45f}
 </main>
 <script>
 let state=null, sel=null, pin='', myPos=null, myAcc=null, prox=null, siteLatLon=null, mgrPin='', mgrData=null;
+let prevOpenIds=null, prevFlagIds=null, mgrAudio=null, mgrSoundOn=true; try{ mgrSoundOn=localStorage.getItem('mgrSound')!=='off'; }catch(_){}
+function mgrPing(double){ if(!mgrSoundOn) return; try{ if(navigator.vibrate) navigator.vibrate(double?[200,100,200,100,300]:120); }catch(_){} try{ mgrAudio=mgrAudio||new (window.AudioContext||window.webkitAudioContext)(); if(mgrAudio.state==='suspended') mgrAudio.resume(); const t0=mgrAudio.currentTime; (double?[880,880,1174]:[880]).forEach((f,i)=>{ const o=mgrAudio.createOscillator(), g=mgrAudio.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0.0001,t0+i*0.22); g.gain.exponentialRampToValueAtTime(0.18,t0+i*0.22+0.03); g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.22+0.2); o.connect(g); g.connect(mgrAudio.destination); o.start(t0+i*0.22); o.stop(t0+i*0.22+0.22); }); }catch(_){} }
 let deviceId=''; try{ deviceId=localStorage.getItem('deviceId')||''; if(!deviceId){ deviceId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('dev-'+Date.now()+'-'+Math.random().toString(36).slice(2,12)); localStorage.setItem('deviceId',deviceId); } }catch(_){ deviceId=''; }
 const $=id=>document.getElementById(id);
 let bannerTimer=null;
@@ -248,6 +250,16 @@ async function loadManager(){
   $('mgrLogin').style.display='none';$('mgrPanel').style.display='';
   const allEmps=mgrData.employees.concat(mgrData.archived||[]);
   const open=mgrData.shifts.filter(s=>!s.checkOut);
+  { const fresh=Date.now()-150000;
+    const flaggedNow=mgrData.shifts.filter(s=>s.deviceFlag||s.checkOutDeviceFlag);
+    if(prevOpenIds!==null){
+      const newFlags=flaggedNow.filter(s=>!prevFlagIds.has(s.id)&&new Date(s.checkOutDeviceFlag&&s.checkOut?s.checkOut:s.checkIn).getTime()>fresh);
+      const newIns=open.filter(s=>!prevOpenIds.has(s.id)&&new Date(s.checkIn).getTime()>fresh&&!newFlags.some(f=>f.id===s.id));
+      if(newFlags.length){ const names=newFlags.map(s=>(allEmps.find(x=>x.id===s.employeeId)||{}).name||'Someone').join(', '); showBanner('🚨 Shared-phone punch: '+names+' — check the red card below', false); mgrPing(true); }
+      else if(newIns.length){ const names=newIns.map(s=>(allEmps.find(x=>x.id===s.employeeId)||{}).name||'Someone').join(', '); showBanner('🟢 Checked in: '+names, true); mgrPing(false); }
+    }
+    prevOpenIds=new Set(open.map(s=>s.id)); prevFlagIds=new Set(flaggedNow.map(s=>s.id));
+  }
   $('liveBoard').innerHTML=open.map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};const hrs=(Date.now()-new Date(s.checkIn))/3600000;return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0"><span>🟢 ${esc(e.name||'')} since ${new Date(s.checkIn).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${hrs>16?' ⚠️ over 16 h — forgotten check-out?':''}</span><button onclick="fixShift('${s.id}')">Fix</button></div>`;}).join('')||'<span class="small">Nobody checked in.</span>';
   $('siteList').innerHTML=mgrData.worksites.map(w=>`<div>${esc(w.name)} — ${w.lat.toFixed(4)}, ${w.lon.toFixed(4)} · ${w.radiusM||1000} m <button onclick="setRadius('${w.id}')">Radius</button> <button onclick="deleteSite('${w.id}')">Delete</button></div>`).join('')||'<span class="small">No workplace saved yet.</span>';
   const fmtST=iso=>{ const d=new Date(iso); const sameDay=d.toDateString()===new Date().toDateString(); return (sameDay?'':d.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})+' ')+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); };
@@ -320,8 +332,10 @@ window.saveFixShift=async()=>{ if(!fixTarget)return; const v=$('fixWhen').value;
   const r=await mgrFetch('/api/admin/shift/note',{method:'POST',body:JSON.stringify({id:fixTarget.id,checkOut:out.toISOString()})});
   const d=await r.json().catch(()=>({})); if(!r.ok){alert(d.error||'Failed');return;}
   closeFixModal(); showBanner('✅ Shift closed — hours fixed',true); await loadManager(); };
-$('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; await loadManager(); };
-$('mgrLogout').onclick=()=>{ mgrPin=''; mgrData=null; try{sessionStorage.removeItem('mgrPin');}catch(_){} $('mgrPin').value=''; $('mgrPanel').style.display='none'; $('mgrLogin').style.display=''; $('mgrMsg').textContent='Logged out.'; };
+$('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; prevOpenIds=null; prevFlagIds=null; await loadManager(); };
+$('mgrSound').textContent=mgrSoundOn?'🔊 Sound on':'🔇 Sound off';
+$('mgrSound').onclick=()=>{ mgrSoundOn=!mgrSoundOn; try{localStorage.setItem('mgrSound',mgrSoundOn?'on':'off');}catch(_){} $('mgrSound').textContent=mgrSoundOn?'🔊 Sound on':'🔇 Sound off'; if(mgrSoundOn) mgrPing(false); };
+$('mgrLogout').onclick=()=>{ mgrPin=''; mgrData=null; prevOpenIds=null; prevFlagIds=null; try{sessionStorage.removeItem('mgrPin');}catch(_){} $('mgrPin').value=''; $('mgrPanel').style.display='none'; $('mgrLogin').style.display=''; $('mgrMsg').textContent='Logged out.'; };
 setInterval(()=>{ if(mgrPin && mgrData && $('mgrPanel').style.display!=='none' && !document.hidden) loadManager(); }, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && mgrPin && mgrData && $('mgrPanel').style.display!=='none') loadManager(); });
 $('useLoc').onclick=()=>{ if(!myPos){alert('No GPS yet — tap Refresh location first, while standing at the workplace');return;} siteLatLon=myPos; $('siteCoords').textContent=`${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}`; };
