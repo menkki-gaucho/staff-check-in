@@ -108,12 +108,13 @@ th{color:#c6a45f}
     <div class="card"><b>Who's in now</b><div id="liveBoard"></div></div>
     <div class="card"><b>Recent check-outs</b><div id="recentOuts"></div></div>
     <div class="card" id="flagCard" style="display:none;background:#2b1a16;border-color:#7a3b2e"><b style="color:#eda08d">⚠️ Shared-phone punches</b><div id="flagSummary"></div></div>
-    <div class="card"><b>Add employee</b>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>👥 Employees</b><button id="addToggle" style="font-size:13px;padding:6px 12px">＋ Add people</button></div>
+      <div id="addBody" style="display:none;margin-top:8px">
       <input id="newName" placeholder="Full name"><input id="newRole" placeholder="Role (optional)">
       <input id="newPin" type="text" inputmode="numeric" placeholder="4–6 digit PIN (unique per person)">
-      <button id="addEmp" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">Add employee</button>
+      <button id="addEmp" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">Add employee</button></div>
       <input id="rosterSearch" placeholder="🔍 Search employees…" style="margin-top:10px"><div id="roster" style="margin-top:8px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div>
-    <div class="card"><b>Add many at once</b>
+    <div class="card" id="bulkCard" style="display:none"><b>Add many at once</b>
       <p class="small">One person per line: <b>Name; Role; PIN</b> — role and PIN optional. Leave the PIN out and a random 4-digit PIN is generated. Names already on the roster are skipped, never duplicated.</p>
       <textarea id="bulkText" rows="8" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #dbe7dd;border-radius:12px" placeholder="Anna Example; Chef&#10;Ben Example; Bar; 4821&#10;Cara Example"></textarea>
       <button id="bulkAdd" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Add everyone in the list</button>
@@ -122,24 +123,26 @@ th{color:#c6a45f}
       <button id="exportCsv" style="width:100%">⬇ Download CSV for payroll (Helsinki time)</button>
       <button id="backupBtn" style="width:100%;margin-top:8px">⬇ Download backup (JSON, no PINs)</button>
       <button id="unlockBtn" style="width:100%;margin-top:8px">🔓 Clear PIN lockouts</button>
-      <div id="shiftList" style="margin-top:10px"></div></div>
-    <div class="card"><b>Workplace (geofence 1 km)</b>
+      <div id="shiftList" style="margin-top:10px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📍 Workplace (geofence)</b><button id="siteToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
+      <div id="siteBody" style="display:none;margin-top:8px">
       <input id="siteName" placeholder="e.g. Gaucho">
       <button id="useLoc" style="width:100%">📍 Use my current location</button>
       <div class="small" id="siteCoords"></div>
       <button id="saveSite" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Save workplace</button>
-      <div id="siteList" class="small"></div></div>
+      <div id="siteList" class="small"></div></div></div>
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📦 Archive <span id="archiveCount" class="small"></span></b><button id="archiveToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
       <div id="archiveBody" style="display:none">
       <div class="small" style="margin-top:6px">People who have left. Their hours stay saved here and in the payroll CSV.</div>
       <div id="archiveList" style="margin-top:8px"></div></div></div>
-    <div class="card"><b>👔 Managers</b>
-      <div class="small">Each manager has their own name and PIN for the Manager tab. Every manager PIN gives full manager access.</div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>👔 Managers</b><button id="mgrsToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
+      <div id="mgrsBody" style="display:none">
+      <div class="small" style="margin-top:6px">Each manager has their own name and PIN for the Manager tab. Every manager PIN gives full manager access.</div>
       <div id="mgrList" style="margin-top:8px"></div>
       <input id="newMgrName" placeholder="Manager name (e.g. Haina)">
       <input id="newMgrPin" type="text" inputmode="numeric" placeholder="Manager PIN — 6+ digits, or leave empty for a random one">
       <button id="addMgr" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">＋ Add manager</button>
-      <pre id="mgrAddResult" style="white-space:pre-wrap;font-size:14px"></pre></div>
+      <pre id="mgrAddResult" style="white-space:pre-wrap;font-size:14px"></pre></div></div>
   </div>
 </section>
 </main>
@@ -147,7 +150,7 @@ th{color:#c6a45f}
 let state=null, sel=null, pin='', myPos=null, myAcc=null, prox=null, siteLatLon=null, mgrPin='', mgrData=null;
 let prevOpenIds=null, prevFlagIds=null, mgrAudio=null, mgrSoundOn=true; try{ mgrSoundOn=localStorage.getItem('mgrSound')!=='off'; }catch(_){}
 function mgrPing(double){ if(!mgrSoundOn) return; try{ if(navigator.vibrate) navigator.vibrate(double?[200,100,200,100,300]:120); }catch(_){} try{ mgrAudio=mgrAudio||new (window.AudioContext||window.webkitAudioContext)(); if(mgrAudio.state==='suspended') mgrAudio.resume(); const t0=mgrAudio.currentTime; (double?[880,880,1174]:[880]).forEach((f,i)=>{ const o=mgrAudio.createOscillator(), g=mgrAudio.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0.0001,t0+i*0.22); g.gain.exponentialRampToValueAtTime(0.18,t0+i*0.22+0.03); g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.22+0.2); o.connect(g); g.connect(mgrAudio.destination); o.start(t0+i*0.22); o.stop(t0+i*0.22+0.22); }); }catch(_){} }
-let rosterSorted=[], rosterTerm='', archiveOpen=false;
+let rosterSorted=[], rosterTerm='', archiveOpen=false, addOpen=false, siteOpen=false, mgrsOpen=false;
 let deviceId=''; try{ deviceId=localStorage.getItem('deviceId')||''; if(!deviceId){ deviceId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('dev-'+Date.now()+'-'+Math.random().toString(36).slice(2,12)); localStorage.setItem('deviceId',deviceId); } }catch(_){ deviceId=''; }
 const $=id=>document.getElementById(id);
 let bannerTimer=null;
@@ -339,6 +342,9 @@ window.saveFixShift=async()=>{ if(!fixTarget)return; const v=$('fixWhen').value;
   const r=await mgrFetch('/api/admin/shift/note',{method:'POST',body:JSON.stringify({id:fixTarget.id,checkOut:out.toISOString()})});
   const d=await r.json().catch(()=>({})); if(!r.ok){alert(d.error||'Failed');return;}
   closeFixModal(); showBanner('✅ Shift closed — hours fixed',true); await loadManager(); };
+$('addToggle').onclick=()=>{ addOpen=!addOpen; $('addBody').style.display=addOpen?'':'none'; $('bulkCard').style.display=addOpen?'':'none'; $('addToggle').textContent=addOpen?'Hide':'＋ Add people'; };
+$('siteToggle').onclick=()=>{ siteOpen=!siteOpen; $('siteBody').style.display=siteOpen?'':'none'; $('siteToggle').textContent=siteOpen?'Hide':'Show'; };
+$('mgrsToggle').onclick=()=>{ mgrsOpen=!mgrsOpen; $('mgrsBody').style.display=mgrsOpen?'':'none'; $('mgrsToggle').textContent=mgrsOpen?'Hide':'Show'; };
 $('archiveToggle').onclick=()=>{ archiveOpen=!archiveOpen; $('archiveBody').style.display=archiveOpen?'':'none'; $('archiveToggle').textContent=archiveOpen?'Hide':'Show'; };
 $('rosterSearch').addEventListener('input', ()=>{ rosterTerm=$('rosterSearch').value; if(window._renderRoster) window._renderRoster(); });
 $('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; prevOpenIds=null; prevFlagIds=null; await loadManager(); };
