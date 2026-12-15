@@ -121,11 +121,16 @@ function randomManagerPin() {
 }
 function isManager(req, db) {
   const key = 'mgr:' + clientIp(req);
-  if (lockedFor(key)) return null;
   const pin = req.headers['x-manager-pin'];
   const mgr = pin ? getManagers(db).find(m => verifyPin(pin, m.pinHash)) || null : null;
-  if (mgr) clearFails(key); else if (pin) recordFail(key);
-  return mgr;
+  if (mgr) { // a correct manager PIN always works and clears ALL manager IP
+    // lockouts, so one person's typos can't lock the whole restaurant out
+    for (const k of [...locks.keys()]) if (k.startsWith('mgr:')) locks.delete(k);
+    return mgr;
+  }
+  if (lockedFor(key)) return null;
+  if (pin) recordFail(key);
+  return null;
 }
 const helsinki = new Intl.DateTimeFormat('fi-FI', {
   timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -145,6 +150,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/state' && req.method === 'GET') {
     return send(res, 200, {
       setupDone: (!!db.managerPinHash || (Array.isArray(db.managers) && db.managers.length > 0)) && db.worksites.length > 0,
+      hasManager: !!db.managerPinHash || (Array.isArray(db.managers) && db.managers.length > 0),
       worksiteNames: db.worksites.map(w => w.name),
       employees: db.employees.filter(e => e.active !== false && !e.deleted)
         .map(e => ({ id: e.id, name: e.name, role: e.role || '' })),
@@ -166,13 +172,13 @@ const server = http.createServer(async (req, res) => {
     if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
     if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
     const lockKey = 'emp:' + emp.id;
-    const locked = lockedFor(lockKey);
-    if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
     if (!verifyPin(b.pin || '', emp.pinHash)) {
-      recordFail(lockKey);
+      if (!lockedFor(lockKey)) recordFail(lockKey);
+      const locked = lockedFor(lockKey);
+      if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
       return send(res, 403, { error: 'Wrong PIN' });
     }
-    clearFails(lockKey);
+    clearFails(lockKey); // a correct PIN always works and clears any lockout
     if (typeof b.lat !== 'number' || typeof b.lon !== 'number') return send(res, 400, { error: 'No GPS location. Allow location and try again.' });
     if (typeof b.accuracy === 'number' && b.accuracy > 1000) return send(res, 400, { error: 'GPS is too imprecise right now. Step near a window or outside and try again.' });
     const near = nearestSite(db, b.lat, b.lon);
@@ -240,13 +246,13 @@ const server = http.createServer(async (req, res) => {
     if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
     if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
     const lockKey = 'emp:' + emp.id;
-    const locked = lockedFor(lockKey);
-    if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
     if (!verifyPin(b.pin || '', emp.pinHash)) {
-      recordFail(lockKey);
+      if (!lockedFor(lockKey)) recordFail(lockKey);
+      const locked = lockedFor(lockKey);
+      if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
       return send(res, 403, { error: 'Wrong PIN' });
     }
-    clearFails(lockKey);
+    clearFails(lockKey); // a correct PIN always works and clears any lockout
     const siteName = id => (db.worksites.find(w => w.id === id) || {}).name || '';
     const mine = db.shifts.filter(s => s.employeeId === emp.id)
       .sort((a, z) => new Date(z.checkIn) - new Date(a.checkIn)).slice(0, 20);
@@ -350,9 +356,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/admin/employee' && req.method === 'POST') {
       const b = await bodyJson(req);
-      if (!b.name || !/^\d{4,6}$/.test(String(b.pin || ''))) return send(res, 400, { error: 'Name and a 4–6 digit PIN required' });
+      if (!String(b.name || '').trim() || !/^\d{4,6}$/.test(String(b.pin || ''))) return send(res, 400, { error: 'Name and a 4–6 digit PIN required' });
       if (weakPin(b.pin)) return send(res, 400, { error: 'That PIN is too easy to guess — pick another' });
-      const e = { id: crypto.randomUUID(), name: String(b.name).slice(0, 80), role: String(b.role || '').slice(0, 40), pinHash: hashPin(b.pin), pinPlain: String(b.pin), active: true };
+      const e = { id: crypto.randomUUID(), name: String(b.name).trim().slice(0, 80), role: String(b.role || '').trim().slice(0, 40), pinHash: hashPin(b.pin), pinPlain: String(b.pin), active: true };
       db.employees.push(e);
       db.audit.push({ at: new Date().toISOString(), action: 'employee-added', detail: e.name });
       save(db); return send(res, 200, { id: e.id, name: e.name, role: e.role });
@@ -366,7 +372,7 @@ const server = http.createServer(async (req, res) => {
       const usedPins = new Set();
       const added = [], skipped = [];
       for (const line of lines) {
-        const parts = line.split(/[;\t]/).map(s => s.trim());
+        const parts = line.split(/[;\t,]/).map(s => s.trim());
         const name = (parts[0] || '').slice(0, 80);
         const role = (parts[1] || '').slice(0, 40);
         let pin = parts[2] || '';
