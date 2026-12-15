@@ -41,7 +41,9 @@ th{color:#14532d}
 #banner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;max-width:86vw;min-width:240px;padding:24px 28px;border-radius:18px;font-size:22px;font-weight:800;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s ease;white-space:pre-line}
 #banner.show{opacity:1;pointer-events:auto}
 #banner.errB{background:linear-gradient(135deg,#b91c1c,#ef4444)}
-#banner.okB{background:linear-gradient(135deg,#15803d,#22c55e)}
+#banner.okB{background:linear-gradient(135deg,#15803d,#22c55e);font-size:16px;font-weight:700;padding:14px 18px;min-width:200px;border-radius:14px}
+.keys button.punch{grid-column:1/-1;background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:20px;font-weight:800;letter-spacing:.4px;padding:15px;border:none;box-shadow:0 6px 16px rgba(22,163,74,.35)}
+.keys button.punch:disabled{opacity:.45;box-shadow:none}
 </style></head><body>
 <header>⏰ Staff Check-In</header>
 <div id="banner"></div>
@@ -63,9 +65,8 @@ th{color:#14532d}
   <div id="dist" style="font-size:15px;font-weight:700;margin-top:3px"></div>
   <button id="refreshLoc">📍 Refresh location</button></div>
   <div class="card"><div class="small">1. Tap your name</div><input id="empSearch" type="search" placeholder="🔎 Search your name…" autocomplete="off"><div id="empList"></div></div>
-  <div class="card"><div class="small">2. Enter your PIN</div><div class="pin" id="pinDots"></div>
-  <div class="keys" id="keys"></div></div>
-  <div class="card"><button class="big" id="punchBtn" disabled>CHECK IN / OUT</button>
+  <div class="card"><div class="small">2. Enter your PIN, then tap the green button</div><div class="pin" id="pinDots"></div>
+  <div class="keys" id="keys"></div>
   <p id="msg"></p></div>
 </section>
 
@@ -110,7 +111,7 @@ th{color:#14532d}
 let state=null, sel=null, pin='', myPos=null, myAcc=null, prox=null, siteLatLon=null, mgrPin='', mgrData=null;
 const $=id=>document.getElementById(id);
 let bannerTimer=null;
-function showBanner(text,ok){ const b=$('banner'); b.textContent=text; b.className='show '+(ok?'okB':'errB'); if(!ok&&navigator.vibrate)navigator.vibrate(200); clearTimeout(bannerTimer); bannerTimer=setTimeout(()=>{b.className='';}, ok?6000:9000); }
+function showBanner(text,ok){ const b=$('banner'); b.textContent=text; b.className='show '+(ok?'okB':'errB'); if(!ok&&navigator.vibrate)navigator.vibrate(200); clearTimeout(bannerTimer); bannerTimer=setTimeout(()=>{b.className='';}, ok?4500:9000); }
 $('banner').onclick=()=>{ $('banner').className=''; clearTimeout(bannerTimer); };
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadState(){ state=await (await fetch('/api/state')).json(); renderEmps(); updateBtn(); }
@@ -123,10 +124,11 @@ $('empSearch').addEventListener('input',e=>{ searchQ=fold(e.target.value.trim())
 window.pick=id=>{sel=id;drawPin();renderEmps();updateBtn();};
 function drawPin(){ $('pinDots').textContent='•'.repeat(pin.length); }
 for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','C']){const b=document.createElement('button');b.textContent=k;if(k==='⌫'||k==='C')b.className='util';b.onclick=()=>{if(k==='⌫')pin=pin.slice(0,-1);else if(k==='C')pin='';else if(pin.length<6)pin+=k;drawPin();updateBtn();};$('keys').appendChild(b);}
+const pb=document.createElement('button'); pb.id='padPunch'; pb.className='punch'; pb.textContent='✓ CHECK IN / OUT'; pb.disabled=true; pb.onclick=()=>doPunch(); $('keys').appendChild(pb);
 function updateBtn(){
   if(prox&&prox.setupDone){ $('dist').textContent = prox.inRange?`✅ ${prox.distanceM} m from ${prox.siteName} — you can check in/out`:`🚫 ${prox.distanceM} m from ${prox.siteName} — you must be within 1,000 m`; $('dist').className=prox.inRange?'ok':'err'; }
   else if(prox){ $('dist').textContent='Workplace not set up yet — ask your manager.'; $('dist').className='err'; }
-  $('punchBtn').disabled = !(sel&&pin.length>=4&&prox&&prox.inRange);
+  $('padPunch').disabled = !(sel&&pin.length>=4&&prox&&prox.inRange);
 }
 async function checkProximity(){
   if(!myPos) return;
@@ -171,15 +173,14 @@ const QUOTES_OUT=[
 "You made a difference to someone's evening tonight. Thank you!",
 "Clocking out a star. Thank you for today! ⭐"];
 function pickQuote(action){ const arr=action==='checked-in'?QUOTES_IN:QUOTES_OUT; const key=action==='checked-in'?'lastQuoteIn':'lastQuoteOut'; let q,guard=0; do{ q=arr[Math.floor(Math.random()*arr.length)]; }while(q===localStorage.getItem(key)&&arr.length>1&&++guard<10); try{localStorage.setItem(key,q);}catch(_){} return q; }
-$('punchBtn').onclick=async()=>{
-  const e=state.employees.find(x=>x.id===sel);
-  if(!confirm(`Punch in/out for ${e?e.name:''}?`)) return;
-  $('punchBtn').disabled=true;
+async function doPunch(){
+  if(!sel||pin.length<4) return;
+  $('padPunch').disabled=true;
   const r=await fetch('/api/punch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:sel,pin,lat:myPos.lat,lon:myPos.lon,accuracy:myAcc})});
   const j=await r.json();
   $('msg').textContent = r.ok?`✅ ${j.name}: ${j.action} at ${new Date(j.at).toLocaleTimeString()} (${j.distanceM} m from ${j.siteName})\n${pickQuote(j.action)}`:'⛔ '+(j.error||'Failed');
   $('msg').className=r.ok?'ok':'err'; showBanner($('msg').textContent, r.ok); pin='';drawPin(); updateBtn();
-};
+}
 // Manager
 $('tabEmp').onclick=()=>{ $('empView').style.display='';$('mgrView').style.display='none';$('tabEmp').classList.add('sel');$('tabMgr').classList.remove('sel'); };
 $('tabMgr').onclick=()=>{ $('empView').style.display='none';$('mgrView').style.display='';$('tabMgr').classList.add('sel');$('tabEmp').classList.remove('sel'); };
