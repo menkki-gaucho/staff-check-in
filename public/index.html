@@ -108,6 +108,13 @@ th{color:#14532d}
     <div class="card"><b>📦 Archive</b>
       <div class="small">People who have left. Their hours stay saved here and in the payroll CSV.</div>
       <div id="archiveList" style="margin-top:8px"></div></div>
+    <div class="card"><b>👔 Managers</b>
+      <div class="small">Each manager has their own name and PIN for the Manager tab. Every manager PIN gives full manager access.</div>
+      <div id="mgrList" style="margin-top:8px"></div>
+      <input id="newMgrName" placeholder="Manager name (e.g. Haina)">
+      <input id="newMgrPin" type="text" inputmode="numeric" placeholder="Manager PIN — 6+ digits, or leave empty for a random one">
+      <button id="addMgr" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">＋ Add manager</button>
+      <pre id="mgrAddResult" style="white-space:pre-wrap;font-size:14px"></pre></div>
   </div>
 </section>
 </main>
@@ -214,6 +221,7 @@ async function loadManager(){
   const fmtST=iso=>{ const d=new Date(iso); const sameDay=d.toDateString()===new Date().toDateString(); return (sameDay?'':d.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})+' ')+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); };
   $('roster').innerHTML=mgrData.employees.map(e=>{ const esh=mgrData.shifts.filter(s=>s.employeeId===e.id); const openSh=esh.find(s=>!s.checkOut); const lastOut=esh.filter(s=>s.checkOut).sort((a,z)=>new Date(z.checkOut)-new Date(a.checkOut))[0]; const status=openSh?`<span style="color:#16a34a;font-weight:800">🟢 IN since ${fmtST(openSh.checkIn)}</span>`:lastOut?`<span style="color:#dc2626;font-weight:700">🔴 OUT ${fmtST(lastOut.checkOut)}</span>`:'<span class="small">⚪ No shifts yet</span>'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}${e.active?'':' (inactive)'}<br><span style="font-size:14px">${status}</span><br><span class="small">PIN: ${e.pin?`<b style="font-size:16px;color:#14532d">${esc(e.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span></span><span>${e.pin?`<button onclick="copyPin('${esc(e.name)}','${esc(e.pin)}')">📋 Copy</button> `:''}<button onclick="resetPin('${e.id}','${esc(e.name)}')">Reset PIN</button>${e.active?'':` <button onclick="toggleActive('${e.id}',true)">Reactivate</button>`} <button style="background:#fef3c7;color:#92400e" onclick="deleteEmp('${e.id}','${esc(e.name)}')">📦 Archive</button></span></div>`; }).join('');
   $('archiveList').innerHTML=(mgrData.archived||[]).map(e=>{ const sh=mgrData.shifts.filter(s=>s.employeeId===e.id); const closed=sh.filter(s=>s.checkOut); const totH=closed.reduce((a,s)=>a+(new Date(s.checkOut)-new Date(s.checkIn))/3600000,0); const last=sh.length?new Date(sh[sh.length-1].checkIn).toLocaleDateString():'—'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}<br><span class="small">${sh.length} shift${sh.length===1?'':'s'} · ${totH.toFixed(2).replace('.',',')} h total · last in ${last}${e.pin?` · PIN ${esc(e.pin)}`:''}</span></span><span><button onclick="restoreEmp('${e.id}','${esc(e.name)}')">↩ Restore</button></span></div>`; }).join('')||'<span class="small">Nobody archived yet.</span>';
+  $('mgrList').innerHTML=(mgrData.managers||[]).map(m=>`<div class="rosterRow"><span>${esc(m.name)}${m.id===mgrData.currentManagerId?' <b style="color:#16a34a">(you)</b>':''}<br><span class="small">PIN: ${m.pin?`<b style="font-size:16px;color:#14532d">${esc(m.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span></span><span>${m.pin?`<button onclick="copyMgrPin('${esc(m.name)}','${esc(m.pin)}')">📋 Copy</button> `:''}<button onclick="resetMgrPin('${m.id}','${esc(m.name)}')">Reset PIN</button>${(mgrData.managers||[]).length>1&&m.id!==mgrData.currentManagerId?` <button style="background:#fee2e2;color:#b91c1c" onclick="removeMgr('${m.id}','${esc(m.name)}')">Remove</button>`:''}</span></div>`).join('')||'<span class="small">No managers yet.</span>';
   $('shiftList').innerHTML='<table><tr><th>Who</th><th>In</th><th>Out</th><th>Hrs</th></tr>'+mgrData.shifts.slice(-50).reverse().map(s=>{const e=mgrData.employees.find(x=>x.id===s.employeeId)||{};const hrs=s.checkOut?((new Date(s.checkOut)-new Date(s.checkIn))/3600000).toFixed(2):'—';return `<tr><td>${esc(e.name||'')}</td><td>${new Date(s.checkIn).toLocaleString()}</td><td>${s.checkOut?new Date(s.checkOut).toLocaleString():'🟢'}</td><td>${hrs}</td></tr>`;}).join('')+'</table>';
   return true;
 }
@@ -236,15 +244,26 @@ window.copyPin=async(name,pin)=>{ const text=`Hi ${name}! Your staff check-in PI
   catch(_){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
   showBanner(`📋 Copied ${name}'s PIN — paste it into WhatsApp`, true); };
 let pinTarget=null;
-window.resetPin=(id,name)=>{ pinTarget={id,name}; $('pinModalTitle').textContent=`Reset PIN — ${name}`; $('pinModalInput').value=''; $('pinModal').style.display='flex'; setTimeout(()=>$('pinModalInput').focus(),60); };
+function openPinModal(kind,id,name){ pinTarget={kind,id,name}; $('pinModalTitle').textContent=`Reset PIN — ${name}`; $('pinModalInput').value=''; $('pinModalInput').placeholder=kind==='mgr'?'New PIN (6+ digits)':'New PIN (4–6 digits)'; $('pinModal').style.display='flex'; setTimeout(()=>$('pinModalInput').focus(),60); }
+window.resetPin=(id,name)=>openPinModal('emp',id,name);
+window.resetMgrPin=(id,name)=>openPinModal('mgr',id,name);
 window.closePinModal=()=>{ $('pinModal').style.display='none'; pinTarget=null; };
 async function submitPin(pin){ if(!pinTarget)return; const t=pinTarget;
-  const r=await mgrFetch('/api/admin/employee/pin',{method:'POST',body:JSON.stringify({id:t.id,pin})});
+  const url=t.kind==='mgr'?'/api/admin/manager/pin':'/api/admin/employee/pin';
+  const r=await mgrFetch(url,{method:'POST',body:JSON.stringify({id:t.id,pin})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok){ alert(d.error||'Failed'); return; }
   closePinModal(); showBanner(`🔑 New PIN for ${t.name}: ${d.pin} — tap 📋 Copy in the list to share it`, true); await loadManager(); }
-window.saveTypedPin=()=>{ const p=$('pinModalInput').value.trim(); if(!/^\d{4,6}$/.test(p)){ alert('PIN must be 4–6 digits'); return; } submitPin(p); };
+window.saveTypedPin=()=>{ const p=$('pinModalInput').value.trim(); const mgr=pinTarget&&pinTarget.kind==='mgr'; if(mgr? !/^\d{6,}$/.test(p) : !/^\d{4,6}$/.test(p)){ alert(mgr?'Manager PIN must be at least 6 digits':'PIN must be 4–6 digits'); return; } submitPin(p); };
 window.saveRandomPin=()=>submitPin('RANDOM');
+window.copyMgrPin=async(name,pin)=>{ const text=`Hi ${name}! Your manager PIN for the Gaucho staff check-in is ${pin}. Manager tab here: https://kello.gaucho.fi — please keep it to yourself.`;
+  try{ await navigator.clipboard.writeText(text); }
+  catch(_){ const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  showBanner(`📋 Copied ${name}'s manager PIN`, true); };
+window.removeMgr=async(id,name)=>{ if(!confirm(`Remove manager ${name}? Their PIN will stop working immediately.`))return;
+  const r=await mgrFetch('/api/admin/manager/remove',{method:'POST',body:JSON.stringify({id})});
+  if(!r.ok){ alert((await r.json()).error||'Failed'); return; }
+  showBanner(`👔 ${name} removed as manager`,true); await loadManager(); };
 window.toggleActive=async(id,active)=>{ await mgrFetch('/api/admin/employee/active',{method:'POST',body:JSON.stringify({id,active})}); await loadState(); await loadManager(); };
 $('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; await loadManager(); };
 $('useLoc').onclick=()=>{ if(!myPos){alert('No GPS yet — tap Refresh location first, while standing at the workplace');return;} siteLatLon=myPos; $('siteCoords').textContent=`${myPos.lat.toFixed(5)}, ${myPos.lon.toFixed(5)}`; };
@@ -255,6 +274,14 @@ $('addEmp').onclick=async()=>{ const r=await mgrFetch('/api/admin/employee',{met
   alert(r.ok?'Employee added — give them their PIN':(await r.json()).error);
   $('newName').value='';$('newRole').value='';$('newPin').value='';
   await loadState(); await loadManager(); };
+$('addMgr').onclick=async()=>{ const name=$('newMgrName').value.trim(); if(!name){alert('Give the manager a name first');return;}
+  const typed=$('newMgrPin').value.trim();
+  const r=await mgrFetch('/api/admin/manager',{method:'POST',body:JSON.stringify({name,pin:typed||'RANDOM'})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){ alert(d.error||'Failed'); return; }
+  $('mgrAddResult').textContent=`✅ ${name} added as manager — PIN: ${d.pin} (use 📋 Copy in the list above to share it)`;
+  $('newMgrName').value=''; $('newMgrPin').value='';
+  await loadManager(); };
 async function download(path,filename){ const r=await mgrFetch(path); if(!r.ok){alert('Failed');return;}
   const blob=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click(); }
 $('bulkAdd').onclick=async()=>{ const text=$('bulkText').value.trim(); if(!text){alert('Paste the names first');return;}
