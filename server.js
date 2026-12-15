@@ -198,6 +198,30 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { action: 'checked-in', at: shift.checkIn, distanceM: coarseM(dist), name: emp.name, siteName: site.name });
   }
 
+  if (url.pathname === '/api/my-activity' && req.method === 'POST') {
+    const b = await bodyJson(req);
+    const emp = db.employees.find(e => e.id === b.employeeId);
+    if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
+    if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
+    const lockKey = 'emp:' + emp.id;
+    const locked = lockedFor(lockKey);
+    if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
+    if (!verifyPin(b.pin || '', emp.pinHash)) {
+      recordFail(lockKey);
+      return send(res, 403, { error: 'Wrong PIN' });
+    }
+    clearFails(lockKey);
+    const siteName = id => (db.worksites.find(w => w.id === id) || {}).name || '';
+    const mine = db.shifts.filter(s => s.employeeId === emp.id)
+      .sort((a, z) => new Date(z.checkIn) - new Date(a.checkIn)).slice(0, 20);
+    const out = mine.map(s => ({
+      checkIn: s.checkIn, checkOut: s.checkOut, siteName: siteName(s.worksiteId),
+      hours: s.checkOut ? Math.round(((new Date(s.checkOut) - new Date(s.checkIn)) / 3600000) * 100) / 100 : null,
+    }));
+    const totalHours = Math.round(out.filter(s => s.hours !== null).reduce((a, s) => a + s.hours, 0) * 100) / 100;
+    return send(res, 200, { name: emp.name, shifts: out, totalHours, count: out.length });
+  }
+
   // ---------- Manager API ----------
   if (url.pathname === '/api/admin/setup-manager' && req.method === 'POST') {
     const b = await bodyJson(req);
