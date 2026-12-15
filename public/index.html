@@ -1,70 +1,76 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Staff Check-In</title>
-<meta name="theme-color" content="#14532d">
+<title>Gaucho Staff Check-In</title>
+<link rel="icon" href="/logo.png">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.json">
 <style>
 *{box-sizing:border-box}
-body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:linear-gradient(180deg,#e8f7ee 0%,#f4faf5 240px,#f4faf5 100%);color:#14231a;-webkit-tap-highlight-color:transparent}
-header{background:linear-gradient(135deg,#166534 0%,#16a34a 55%,#22c55e 100%);color:#fff;padding:20px 16px 22px;font-size:23px;font-weight:800;letter-spacing:.2px;text-align:center;box-shadow:0 4px 18px rgba(22,163,74,.35);border-radius:0 0 22px 22px}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;background:#0b100d;color:#e6efe8;-webkit-tap-highlight-color:transparent}
+header{background:#000;padding:12px 16px 10px;text-align:center;border-radius:0 0 22px 22px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+header img{height:86px;width:250px;object-fit:cover;object-position:center;display:block;margin:0 auto}
+header .cap{font-size:12px;letter-spacing:4px;color:#8fae97;font-weight:700;margin-top:2px}
 main{max-width:560px;margin:0 auto;padding:16px 14px 28px}
-.card{background:#fff;border-radius:18px;padding:18px 16px;margin-bottom:14px;box-shadow:0 4px 16px rgba(20,60,35,.09);border:1px solid #e3efe6}
-button{font-size:18px;border:0;border-radius:14px;padding:14px 18px;cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(20,60,35,.12);transition:transform .06s ease,box-shadow .15s ease,background .15s ease}
-button:active{transform:scale(.97);box-shadow:0 1px 3px rgba(20,60,35,.18)}
-.big{width:100%;font-size:25px;font-weight:800;letter-spacing:.6px;padding:22px;background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;border-radius:16px;box-shadow:0 8px 20px rgba(22,163,74,.4)}
-.big:disabled{background:linear-gradient(135deg,#9ca3af,#c3c9c3);cursor:not-allowed;box-shadow:none}
-.emp{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:2px solid #e5efe7;margin:7px 0;font-size:17px;padding:11px 14px;box-shadow:0 1px 4px rgba(20,60,35,.06)}
+.card{background:#151d17;border-radius:18px;padding:18px 16px;margin-bottom:14px;box-shadow:0 4px 16px rgba(0,0,0,.35);border:1px solid #243528}
+button{font-size:18px;border:0;border-radius:14px;padding:14px 18px;cursor:pointer;font-family:inherit;background:#223128;color:#dbe7dd;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .06s ease,box-shadow .15s ease,background .15s ease}
+button:active{transform:scale(.97)}
+.primary{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-weight:800}
+.big{width:100%;font-size:25px;font-weight:800;letter-spacing:.6px;padding:22px;background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;border-radius:16px}
+.emp{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#1a241c;border:2px solid #26382b;margin:7px 0;font-size:17px;padding:11px 14px;color:#e6efe8;box-shadow:none}
 .emp .ava{flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#16a34a,#4ade80);color:#fff;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;letter-spacing:.5px}
 .emp .who{flex:1}
-.emp.sel{background:#dcfce7;border-color:#16a34a;font-weight:700;box-shadow:0 3px 10px rgba(22,163,74,.25)}
-.emp.sel .ava{background:linear-gradient(135deg,#14532d,#16a34a)}
-.pin{font-size:34px;letter-spacing:14px;text-align:center;min-height:46px;color:#16a34a;font-weight:800}
+.emp.sel{background:#14532d;border-color:#22c55e;font-weight:700;box-shadow:0 3px 10px rgba(22,163,74,.25)}
+.emp.sel .ava{background:linear-gradient(135deg,#052e12,#16a34a)}
+.pin{font-size:34px;letter-spacing:14px;text-align:center;min-height:46px;color:#4ade80;font-weight:800}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.keys button{background:#fff;border:2px solid #e5efe7;font-size:23px;font-weight:700;padding:16px;color:#14532d;box-shadow:0 2px 5px rgba(20,60,35,.07)}
-.keys button:active{background:#dcfce7}
-.keys button.util{background:#fef2f2;color:#b91c1c;border-color:#fee2e2}
-input,select{font-size:16px;padding:12px;border:2px solid #dbe7dd;border-radius:12px;width:100%;margin:4px 0 10px;background:#fbfdfb;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
-input:focus,select:focus{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18);background:#fff}
-.small{font-size:14px;color:#5b6b5f}.err{color:#dc2626;font-weight:700}.ok{color:#16a34a;font-weight:700}#msg{white-space:pre-line}
+.keys button{background:#1c2820;border:2px solid #2a3d2f;font-size:23px;font-weight:700;padding:16px;color:#d9e8dc;box-shadow:none}
+.keys button:active{background:#14532d}
+.keys button.util{background:#3a1d1d;color:#f87171;border-color:#572626}
+.punchRow{display:flex;gap:9px;margin-top:9px}
+.punchRow button{flex:1;font-size:19px;font-weight:800;letter-spacing:.4px;padding:16px;border:none;color:#fff}
+#punchIn{background:linear-gradient(135deg,#16a34a,#22c55e);box-shadow:0 6px 16px rgba(22,163,74,.35)}
+#punchOut{background:linear-gradient(135deg,#ea580c,#f97316);box-shadow:0 6px 16px rgba(234,88,12,.35)}
+.punchRow button:disabled{opacity:.38;box-shadow:none}
+input,select{font-size:16px;padding:12px;border:2px solid #2a3d2f;border-radius:12px;width:100%;margin:4px 0 10px;background:#0e150f;color:#e6efe8;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.18)}
+.small{font-size:14px;color:#93a897}.err{color:#f87171;font-weight:700}.ok{color:#4ade80;font-weight:700}#msg{white-space:pre-line}
 #gpsCard{border-left:6px solid #22c55e;padding:10px 14px;margin-bottom:10px}
 #gpsCard .small{font-size:12.5px;line-height:1.35}
-#refreshLoc{margin-top:6px;background:#e5e7eb;font-size:14px;padding:7px 14px;border-radius:999px;box-shadow:none;font-weight:600}
+#refreshLoc{margin-top:6px;background:#223128;color:#cfe0d2;font-size:14px;padding:7px 14px;border-radius:999px;box-shadow:none;font-weight:600}
 #empList{max-height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #eef3ee;padding:7px 6px;text-align:left}
-th{color:#14532d}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #223128;padding:7px 6px;text-align:left}
+th{color:#7fb98c}
 .tabs{display:flex;gap:8px;padding:10px 12px 0;max-width:560px;margin:0 auto}
 .tabs button{flex:1;box-shadow:none;border-radius:14px;font-weight:800;font-size:17px;padding:13px;border:2px solid transparent}
-#tabEmp{background:#dcfce7;color:#14532d}
+#tabEmp{background:#122619;color:#4ade80;border-color:#1e3a26}
 #tabEmp.sel{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;box-shadow:0 4px 12px rgba(22,163,74,.4)}
-#tabMgr{background:#dbeafe;color:#1e3a8a}
+#tabMgr{background:#0f1f38;color:#60a5fa;border-color:#1c3355}
 #tabMgr.sel{background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.4)}
-.rosterRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef3ee}
-.rosterRow button{font-size:13px;padding:7px 11px;background:#eef4ef;color:#14532d;font-weight:600}
+.rosterRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #223128}
+.rosterRow button{font-size:13px;padding:7px 11px;background:#223128;color:#dbe7dd;font-weight:600}
 #banner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;max-width:86vw;min-width:240px;padding:24px 28px;border-radius:18px;font-size:22px;font-weight:800;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s ease;white-space:pre-line}
 #banner.show{opacity:1;pointer-events:auto}
 #banner.errB{background:linear-gradient(135deg,#b91c1c,#ef4444)}
 #banner.okB{background:linear-gradient(135deg,#15803d,#22c55e);font-size:16px;font-weight:700;padding:14px 18px;min-width:200px;border-radius:14px}
-.keys button.punch{grid-column:1/-1;background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:20px;font-weight:800;letter-spacing:.4px;padding:15px;border:none;box-shadow:0 6px 16px rgba(22,163,74,.35)}
-#myBtn{width:100%;margin-top:8px;background:#e2e8f0;color:#64748b;font-size:14px;padding:9px;font-weight:700;box-shadow:none}
+#myBtn{width:100%;margin-top:8px;background:#1c2820;color:#8fa294;font-size:14px;padding:9px;font-weight:700;box-shadow:none}
 #myBtn.ready{background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.45)}
-.keys button.punch:disabled{opacity:.45;box-shadow:none}
 </style></head><body>
-<div class="tabs"><button id="tabEmp" class="sel">🧑‍🍳 Employee</button><button id="tabMgr">👔 Manager</button></div>
-<header>⏰ Staff Check-In</header>
+<div class="tabs"><button id="tabEmp" class="sel">Employee</button><button id="tabMgr">Manager</button></div>
+<header><img src="/logo.png" alt="Gaucho"><div class="cap">STAFF CHECK-IN</div></header>
 <div id="banner"></div>
 <div id="pinModal" style="display:none;position:fixed;inset:0;background:rgba(20,40,25,.45);z-index:60;align-items:center;justify-content:center;padding:18px">
-  <div style="background:#fff;border-radius:16px;padding:20px;max-width:340px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
+  <div style="background:#151d17;color:#e6efe8;border:1px solid #243528;border-radius:16px;padding:20px;max-width:340px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
     <b id="pinModalTitle" style="font-size:17px">Reset PIN</b>
     <div class="small" style="margin:6px 0 10px">Type a new PIN yourself, or let the app pick a random one.</div>
     <input id="pinModalInput" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="New PIN (4–6 digits)" style="width:100%;font-size:20px;text-align:center;letter-spacing:4px;box-sizing:border-box">
     <button class="primary" style="width:100%;margin-top:10px" onclick="saveTypedPin()">✓ Use this PIN</button>
-    <button style="width:100%;margin-top:8px;background:#dcfce7;color:#14532d" onclick="saveRandomPin()">🎲 Random PIN instead</button>
+    <button style="width:100%;margin-top:8px;background:#14532d;color:#bbf7d0" onclick="saveRandomPin()">🎲 Random PIN instead</button>
     <button style="width:100%;margin-top:8px" onclick="closePinModal()">Cancel</button>
   </div>
 </div>
 <div id="fixModal" style="display:none;position:fixed;inset:0;background:rgba(20,40,25,.45);z-index:60;align-items:center;justify-content:center;padding:18px">
-  <div style="background:#fff;border-radius:16px;padding:20px;max-width:340px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
+  <div style="background:#151d17;color:#e6efe8;border:1px solid #243528;border-radius:16px;padding:20px;max-width:340px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25)">
     <b id="fixTitle" style="font-size:17px">Fix shift</b>
     <div class="small" style="margin:6px 0 10px">This shift is still open (forgotten check-out). Set the check-out time to close it:</div>
     <input id="fixWhen" type="datetime-local" style="width:100%;font-size:17px;box-sizing:border-box">
@@ -79,8 +85,9 @@ th{color:#14532d}
   <div id="siteNames" class="small" style="margin-top:2px"></div>
   <button id="refreshLoc">📍 Refresh location</button></div>
   <div class="card"><div class="small">1. Tap your name</div><input id="empSearch" type="search" placeholder="🔎 Search your name…" autocomplete="off"><div id="empList"></div></div>
-  <div class="card"><div class="small">2. Enter your PIN, then tap the green button</div><div id="punchAs" style="text-align:center;font-weight:800;color:#14532d;font-size:16px;min-height:20px"></div><div class="pin" id="pinDots"></div>
+  <div class="card"><div class="small">2. Enter your PIN, then tap the green button</div><div id="punchAs" style="text-align:center;font-weight:800;color:#4ade80;font-size:16px;min-height:20px"></div><div class="pin" id="pinDots"></div>
   <div class="keys" id="keys"></div>
+  <div class="punchRow"><button id="punchIn" disabled>CHECK IN</button><button id="punchOut" disabled>CHECK OUT</button></div>
   <div id="punchHint" class="small" style="text-align:center;margin-top:8px"></div>
   <p id="msg"></p>
   <button id="myBtn">🕐 My recent hours</button>
@@ -150,14 +157,14 @@ function renderEmps(){ const list=state.employees.slice().sort((a,b)=>a.name.loc
   $('empList').innerHTML = list.map(e=>`<button class="emp ${sel===e.id?'sel':''}" onclick="pick('${e.id}')"><span class="ava">${esc(initials(e.name))}</span><span class="who">${esc(e.name)}${e.role?' · '+esc(e.role):''}</span>${sel===e.id?'<span>✔</span>':''}</button>`).join('') || (state.employees.length?'<p class="small">No name matches — check the spelling.</p>':'<p class="small">No employees yet — manager adds them in the Manager tab.</p>'); }
 $('empSearch').addEventListener('input',e=>{ searchQ=fold(e.target.value.trim()); renderEmps(); });
 window.pick=id=>{sel=id;const pe=state.employees.find(x=>x.id===id);$('punchAs').textContent=pe?`Punching as: ${pe.name}`:'';drawPin();renderEmps();updateBtn();$('myPanel').style.display='none';};
-function drawPin(){ $('pinDots').innerHTML='<span>'+'•'.repeat(pin.length)+'</span>'+(pin.length<4?`<span style="color:#cbd5e1">${'•'.repeat(4-pin.length)}</span>`:''); }
+function drawPin(){ $('pinDots').innerHTML='<span>'+'•'.repeat(pin.length)+'</span>'+(pin.length<4?`<span style="color:#33513a">${'•'.repeat(4-pin.length)}</span>`:''); }
 for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','C']){const b=document.createElement('button');b.textContent=k;if(k==='⌫'||k==='C')b.className='util';b.onclick=()=>{if(k==='⌫')pin=pin.slice(0,-1);else if(k==='C')pin='';else if(pin.length<6)pin+=k;drawPin();updateBtn();};$('keys').appendChild(b);}
-const pb=document.createElement('button'); pb.id='padPunch'; pb.className='punch'; pb.textContent='✓ CHECK IN / OUT'; pb.disabled=true; pb.onclick=()=>doPunch(); $('keys').appendChild(pb);
+$('punchIn').onclick=()=>doPunch('in'); $('punchOut').onclick=()=>doPunch('out');
 function updateBtn(){
   if(prox&&prox.setupDone){ $('dist').textContent = prox.inRange?`✅ ${prox.distanceM} m from ${prox.siteName} — you can check in/out`:`🚫 ${prox.distanceM} m from ${prox.siteName} — you must be within ${Number(prox.radiusM||1000).toLocaleString('en-GB')} m`; $('dist').className=prox.inRange?'ok':'err'; }
-  const hint=$('punchHint'); if(hint){ hint.textContent = !sel ? '👆 First tap your name above' : pin.length<4 ? '🔢 Now enter your PIN' : !prox ? '📍 Waiting for your location…' : !prox.setupDone ? '⚠️ No workplace is set up yet — tell your manager' : !prox.inRange ? `🚫 Too far from ${prox.siteName} to punch` : '✅ Ready — tap the green button'; }
+  const hint=$('punchHint'); if(hint){ hint.textContent = !sel ? '👆 First tap your name above' : pin.length<4 ? '🔢 Now enter your PIN' : !prox ? '📍 Waiting for your location…' : !prox.setupDone ? '⚠️ No workplace is set up yet — tell your manager' : !prox.inRange ? `🚫 Too far from ${prox.siteName} to punch` : '✅ Ready — green to check in, orange to check out'; }
   else if(prox){ $('dist').textContent='Workplace not set up yet — ask your manager.'; $('dist').className='err'; }
-  $('padPunch').disabled = !(sel&&pin.length>=4&&prox&&prox.inRange);
+  const ready=!!(sel&&pin.length>=4&&prox&&prox.inRange); $('punchIn').disabled=!ready; $('punchOut').disabled=!ready;
   $('myBtn').classList.toggle('ready', !!(sel&&pin.length>=4));
 }
 async function checkProximity(){
@@ -203,10 +210,10 @@ const QUOTES_OUT=[
 "You made a difference to someone's evening tonight. Thank you!",
 "Clocking out a star. Thank you for today! ⭐"];
 function pickQuote(action){ const arr=action==='checked-in'?QUOTES_IN:QUOTES_OUT; const key=action==='checked-in'?'lastQuoteIn':'lastQuoteOut'; let q,guard=0; do{ q=arr[Math.floor(Math.random()*arr.length)]; }while(q===localStorage.getItem(key)&&arr.length>1&&++guard<10); try{localStorage.setItem(key,q);}catch(_){} return q; }
-async function doPunch(){
+async function doPunch(action){
   if(!sel||pin.length<4) return;
-  $('padPunch').disabled=true;
-  const r=await fetch('/api/punch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:sel,pin,lat:myPos.lat,lon:myPos.lon,accuracy:myAcc,deviceId})});
+  $('punchIn').disabled=true; $('punchOut').disabled=true;
+  const r=await fetch('/api/punch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:sel,pin,action,lat:myPos.lat,lon:myPos.lon,accuracy:myAcc,deviceId})});
   const j=await r.json();
   $('msg').textContent = r.ok?`✅ ${j.name}: ${j.action} at ${new Date(j.at).toLocaleTimeString()} (${j.distanceM} m from ${j.siteName})\n${pickQuote(j.action)}${j.deviceWarning?`\n⚠️ ${j.deviceWarning}`:''}`:'⛔ '+(j.error||'Failed');
   $('msg').className=r.ok?'ok':'err'; showBanner($('msg').textContent, r.ok); pin='';drawPin(); updateBtn();
@@ -219,7 +226,7 @@ $('myBtn').onclick=async()=>{
   if(!r.ok){ showBanner('⛔ '+(j.error||'Failed'),false); return; }
   const fmtD=d=>new Date(d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'numeric'});
   const fmtT=d=>new Date(d).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-  const rows=j.shifts.map(s=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eef3ee;font-size:15px"><span>${fmtD(s.checkIn)} · ${fmtT(s.checkIn)}–${s.checkOut?fmtT(s.checkOut):'…'}</span><span><b>${s.hours!==null?s.hours.toFixed(2).replace('.',',')+' h':'🟢 still in'}</b></span></div>`).join('');
+  const rows=j.shifts.map(s=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #223128;font-size:15px"><span>${fmtD(s.checkIn)} · ${fmtT(s.checkIn)}–${s.checkOut?fmtT(s.checkOut):'…'}</span><span><b>${s.hours!==null?s.hours.toFixed(2).replace('.',',')+' h':'🟢 still in'}</b></span></div>`).join('');
   $('myPanel').innerHTML=`<div style="font-weight:800;color:#14532d">${esc(j.name)} — recent activity</div><div class="small">Last ${j.count} shift${j.count===1?'':'s'} · total ${String(j.totalHours.toFixed(2)).replace('.',',')} h (finished shifts)</div>${rows||'<div class="small">No shifts yet.</div>'}`;
   $('myPanel').style.display='';
 };
@@ -238,12 +245,12 @@ async function loadManager(){
   $('liveBoard').innerHTML=open.map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};const hrs=(Date.now()-new Date(s.checkIn))/3600000;return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0"><span>🟢 ${esc(e.name||'')} since ${new Date(s.checkIn).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${hrs>16?' ⚠️ over 16 h — forgotten check-out?':''}</span><button onclick="fixShift('${s.id}')">Fix</button></div>`;}).join('')||'<span class="small">Nobody checked in.</span>';
   $('siteList').innerHTML=mgrData.worksites.map(w=>`<div>${esc(w.name)} — ${w.lat.toFixed(4)}, ${w.lon.toFixed(4)} · ${w.radiusM||1000} m <button onclick="setRadius('${w.id}')">Radius</button> <button onclick="deleteSite('${w.id}')">Delete</button></div>`).join('')||'<span class="small">No workplace saved yet.</span>';
   const fmtST=iso=>{ const d=new Date(iso); const sameDay=d.toDateString()===new Date().toDateString(); return (sameDay?'':d.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})+' ')+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); };
-  $('roster').innerHTML=mgrData.employees.map(e=>{ const esh=mgrData.shifts.filter(s=>s.employeeId===e.id); const openSh=esh.find(s=>!s.checkOut); const lastOut=esh.filter(s=>s.checkOut).sort((a,z)=>new Date(z.checkOut)-new Date(a.checkOut))[0]; const status=openSh?`<span style="color:#16a34a;font-weight:800">🟢 IN since ${fmtST(openSh.checkIn)}</span>`:lastOut?`<span style="color:#dc2626;font-weight:700">🔴 OUT ${fmtST(lastOut.checkOut)}</span>`:'<span class="small">⚪ No shifts yet</span>'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}${e.active?'':' (inactive)'}<br><span style="font-size:14px">${status}</span><br><span class="small">PIN: ${e.pin?`<b style="font-size:16px;color:#14532d">${esc(e.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span><br><span class="small">${e.phones?`📱 ${e.phones} phone${e.phones===1?'':'s'} linked`:'📱 no phone linked yet'}</span></span><span>${e.pin?`<button onclick="copyPin('${e.id}')">📋 Copy</button> `:''}<button onclick="resetPin('${e.id}')">Reset PIN</button>${e.phones?` <button onclick="resetPhone('${e.id}')">📱 Unlink phone</button>`:''}${e.active?'':` <button onclick="toggleActive('${e.id}',true)">Reactivate</button>`} <button style="background:#fef3c7;color:#92400e" onclick="deleteEmp('${e.id}')">📦 Archive</button></span></div>`; }).join('');
+  $('roster').innerHTML=mgrData.employees.map(e=>{ const esh=mgrData.shifts.filter(s=>s.employeeId===e.id); const openSh=esh.find(s=>!s.checkOut); const lastOut=esh.filter(s=>s.checkOut).sort((a,z)=>new Date(z.checkOut)-new Date(a.checkOut))[0]; const status=openSh?`<span style="color:#4ade80;font-weight:800">🟢 IN since ${fmtST(openSh.checkIn)}</span>`:lastOut?`<span style="color:#f87171;font-weight:700">🔴 OUT ${fmtST(lastOut.checkOut)}</span>`:'<span class="small">⚪ No shifts yet</span>'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}${e.active?'':' (inactive)'}<br><span style="font-size:14px">${status}</span><br><span class="small">PIN: ${e.pin?`<b style="font-size:16px;color:#4ade80">${esc(e.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span><br><span class="small">${e.phones?`📱 ${e.phones} phone${e.phones===1?'':'s'} linked`:'📱 no phone linked yet'}</span></span><span>${e.pin?`<button onclick="copyPin('${e.id}')">📋 Copy</button> `:''}<button onclick="resetPin('${e.id}')">Reset PIN</button>${e.phones?` <button onclick="resetPhone('${e.id}')">📱 Unlink phone</button>`:''}${e.active?'':` <button onclick="toggleActive('${e.id}',true)">Reactivate</button>`} <button style="background:#4a3a10;color:#fcd34d" onclick="deleteEmp('${e.id}')">📦 Archive</button></span></div>`; }).join('');
   $('archiveList').innerHTML=(mgrData.archived||[]).map(e=>{ const sh=mgrData.shifts.filter(s=>s.employeeId===e.id); const closed=sh.filter(s=>s.checkOut); const totH=closed.reduce((a,s)=>a+(new Date(s.checkOut)-new Date(s.checkIn))/3600000,0); const last=sh.length?new Date(sh[sh.length-1].checkIn).toLocaleDateString():'—'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}<br><span class="small">${sh.length} shift${sh.length===1?'':'s'} · ${totH.toFixed(2).replace('.',',')} h total · last in ${last}${e.pin?` · PIN ${esc(e.pin)}`:''}</span></span><span><button onclick="restoreEmp('${e.id}')">↩ Restore</button></span></div>`; }).join('')||'<span class="small">Nobody archived yet.</span>';
   $('mgrList').innerHTML=(mgrData.managers||[]).map(m=>`<div class="rosterRow"><span>${esc(m.name)}${m.id===mgrData.currentManagerId?' <b style="color:#16a34a">(you)</b>':''}<br><span class="small">PIN: ${m.pin?`<b style="font-size:16px;color:#14532d">${esc(m.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span></span><span>${m.pin?`<button onclick="copyMgrPin('${m.id}')">📋 Copy</button> `:''}<button onclick="resetMgrPin('${m.id}')">Reset PIN</button>${(mgrData.managers||[]).length>1&&m.id!==mgrData.currentManagerId?` <button style="background:#fee2e2;color:#b91c1c" onclick="removeMgr('${m.id}')">Remove</button>`:''}</span></div>`).join('')||'<span class="small">No managers yet.</span>';
   const flagged=mgrData.shifts.filter(s=>s.deviceFlag||s.checkOutDeviceFlag).slice(-10).reverse();
-  $('flagSummary').innerHTML=flagged.length?`<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:10px 12px"><b style="color:#b91c1c">⚠️ Shared-phone punches</b>${flagged.map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};return `<div class="small" style="color:#7f1d1d;margin-top:4px">${esc(e.name||'')} — ${new Date(s.checkIn).toLocaleString()} — ⚠️ ${esc(s.deviceFlag||s.checkOutDeviceFlag)}</div>`;}).join('')}</div>`:'';
-  $('shiftList').innerHTML='<table><tr><th>Who</th><th>In</th><th>Out</th><th>Hrs</th><th></th></tr>'+mgrData.shifts.slice(-50).reverse().map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};const hrs=s.checkOut?((new Date(s.checkOut)-new Date(s.checkIn))/3600000).toFixed(2):'—';const fl=s.deviceFlag||s.checkOutDeviceFlag;return `<tr><td>${esc(e.name||'')}${fl?`<br><span style="color:#b91c1c;font-weight:700">⚠️ ${esc(fl)}</span>`:''}</td><td>${new Date(s.checkIn).toLocaleString()}</td><td>${s.checkOut?new Date(s.checkOut).toLocaleString():'🟢'}</td><td>${hrs}</td><td>${s.checkOut?'':`<button onclick="fixShift('${s.id}')">Fix</button>`}</td></tr>`;}).join('')+'</table>';
+  $('flagSummary').innerHTML=flagged.length?`<div style="background:#33161a;border:1px solid #7f1d1d;border-radius:12px;padding:10px 12px"><b style="color:#f87171">⚠️ Shared-phone punches</b>${flagged.map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};return `<div class="small" style="color:#fca5a5;margin-top:4px">${esc(e.name||'')} — ${new Date(s.checkIn).toLocaleString()} — ⚠️ ${esc(s.deviceFlag||s.checkOutDeviceFlag)}</div>`;}).join('')}</div>`:'';
+  $('shiftList').innerHTML='<table><tr><th>Who</th><th>In</th><th>Out</th><th>Hrs</th><th></th></tr>'+mgrData.shifts.slice(-50).reverse().map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};const hrs=s.checkOut?((new Date(s.checkOut)-new Date(s.checkIn))/3600000).toFixed(2):'—';const fl=s.deviceFlag||s.checkOutDeviceFlag;return `<tr><td>${esc(e.name||'')}${fl?`<br><span style="color:#f87171;font-weight:700">⚠️ ${esc(fl)}</span>`:''}</td><td>${new Date(s.checkIn).toLocaleString()}</td><td>${s.checkOut?new Date(s.checkOut).toLocaleString():'🟢'}</td><td>${hrs}</td><td>${s.checkOut?'':`<button onclick="fixShift('${s.id}')">Fix</button>`}</td></tr>`;}).join('')+'</table>';
   return true;
 }
 const findSite=id=>(mgrData?mgrData.worksites.find(x=>x.id===id):null);
