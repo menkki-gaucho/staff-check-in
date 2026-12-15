@@ -67,7 +67,9 @@ th{color:#14532d}
   <div class="card"><div class="small">1. Tap your name</div><input id="empSearch" type="search" placeholder="🔎 Search your name…" autocomplete="off"><div id="empList"></div></div>
   <div class="card"><div class="small">2. Enter your PIN, then tap the green button</div><div class="pin" id="pinDots"></div>
   <div class="keys" id="keys"></div>
-  <p id="msg"></p></div>
+  <p id="msg"></p>
+  <button id="myBtn" style="width:100%;margin-top:6px;background:#eef4ef;color:#14532d;font-weight:700" disabled>🕐 My recent hours</button>
+  <div id="myPanel" style="display:none;margin-top:10px;text-align:left"></div></div>
 </section>
 
 <section id="mgrView" style="display:none">
@@ -121,7 +123,7 @@ const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).slice(0,2).joi
 function renderEmps(){ const list=state.employees.filter(e=>!searchQ||fold(e.name).includes(searchQ)||fold(e.role).includes(searchQ));
   $('empList').innerHTML = list.map(e=>`<button class="emp ${sel===e.id?'sel':''}" onclick="pick('${e.id}')"><span class="ava">${esc(initials(e.name))}</span><span class="who">${esc(e.name)}${e.role?' · '+esc(e.role):''}</span>${sel===e.id?'<span>✔</span>':''}</button>`).join('') || (state.employees.length?'<p class="small">No name matches — check the spelling.</p>':'<p class="small">No employees yet — manager adds them in the Manager tab.</p>'); }
 $('empSearch').addEventListener('input',e=>{ searchQ=fold(e.target.value.trim()); renderEmps(); });
-window.pick=id=>{sel=id;drawPin();renderEmps();updateBtn();};
+window.pick=id=>{sel=id;drawPin();renderEmps();updateBtn();$('myPanel').style.display='none';};
 function drawPin(){ $('pinDots').textContent='•'.repeat(pin.length); }
 for(const k of ['1','2','3','4','5','6','7','8','9','⌫','0','C']){const b=document.createElement('button');b.textContent=k;if(k==='⌫'||k==='C')b.className='util';b.onclick=()=>{if(k==='⌫')pin=pin.slice(0,-1);else if(k==='C')pin='';else if(pin.length<6)pin+=k;drawPin();updateBtn();};$('keys').appendChild(b);}
 const pb=document.createElement('button'); pb.id='padPunch'; pb.className='punch'; pb.textContent='✓ CHECK IN / OUT'; pb.disabled=true; pb.onclick=()=>doPunch(); $('keys').appendChild(pb);
@@ -129,6 +131,7 @@ function updateBtn(){
   if(prox&&prox.setupDone){ $('dist').textContent = prox.inRange?`✅ ${prox.distanceM} m from ${prox.siteName} — you can check in/out`:`🚫 ${prox.distanceM} m from ${prox.siteName} — you must be within 1,000 m`; $('dist').className=prox.inRange?'ok':'err'; }
   else if(prox){ $('dist').textContent='Workplace not set up yet — ask your manager.'; $('dist').className='err'; }
   $('padPunch').disabled = !(sel&&pin.length>=4&&prox&&prox.inRange);
+  $('myBtn').disabled = !(sel&&pin.length>=4);
 }
 async function checkProximity(){
   if(!myPos) return;
@@ -181,6 +184,17 @@ async function doPunch(){
   $('msg').textContent = r.ok?`✅ ${j.name}: ${j.action} at ${new Date(j.at).toLocaleTimeString()} (${j.distanceM} m from ${j.siteName})\n${pickQuote(j.action)}`:'⛔ '+(j.error||'Failed');
   $('msg').className=r.ok?'ok':'err'; showBanner($('msg').textContent, r.ok); pin='';drawPin(); updateBtn();
 }
+$('myBtn').onclick=async()=>{
+  if($('myPanel').style.display!=='none'){ $('myPanel').style.display='none'; return; }
+  const r=await fetch('/api/my-activity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:sel,pin})});
+  const j=await r.json();
+  if(!r.ok){ showBanner('⛔ '+(j.error||'Failed'),false); return; }
+  const fmtD=d=>new Date(d).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'numeric'});
+  const fmtT=d=>new Date(d).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const rows=j.shifts.map(s=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #eef3ee;font-size:15px"><span>${fmtD(s.checkIn)} · ${fmtT(s.checkIn)}–${s.checkOut?fmtT(s.checkOut):'…'}</span><span><b>${s.hours!==null?s.hours.toFixed(2).replace('.',',')+' h':'🟢 still in'}</b></span></div>`).join('');
+  $('myPanel').innerHTML=`<div style="font-weight:800;color:#14532d">${esc(j.name)} — recent activity</div><div class="small">Last ${j.count} shift${j.count===1?'':'s'} · total ${String(j.totalHours.toFixed(2)).replace('.',',')} h (finished shifts)</div>${rows||'<div class="small">No shifts yet.</div>'}`;
+  $('myPanel').style.display='';
+};
 // Manager
 $('tabEmp').onclick=()=>{ $('empView').style.display='';$('mgrView').style.display='none';$('tabEmp').classList.add('sel');$('tabMgr').classList.remove('sel'); };
 $('tabMgr').onclick=()=>{ $('empView').style.display='none';$('mgrView').style.display='';$('tabMgr').classList.add('sel');$('tabEmp').classList.remove('sel'); };
