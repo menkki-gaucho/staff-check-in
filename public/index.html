@@ -43,6 +43,8 @@ th{color:#14532d}
 #banner.errB{background:linear-gradient(135deg,#b91c1c,#ef4444)}
 #banner.okB{background:linear-gradient(135deg,#15803d,#22c55e);font-size:16px;font-weight:700;padding:14px 18px;min-width:200px;border-radius:14px}
 .keys button.punch{grid-column:1/-1;background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;font-size:20px;font-weight:800;letter-spacing:.4px;padding:15px;border:none;box-shadow:0 6px 16px rgba(22,163,74,.35)}
+#myBtn{width:100%;margin-top:8px;background:#e2e8f0;color:#64748b;font-size:14px;padding:9px;font-weight:700;box-shadow:none}
+#myBtn.ready{background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.45)}
 .keys button.punch:disabled{opacity:.45;box-shadow:none}
 </style></head><body>
 <header>⏰ Staff Check-In</header>
@@ -68,7 +70,7 @@ th{color:#14532d}
   <div class="card"><div class="small">2. Enter your PIN, then tap the green button</div><div class="pin" id="pinDots"></div>
   <div class="keys" id="keys"></div>
   <p id="msg"></p>
-  <button id="myBtn" style="width:100%;margin-top:6px;background:#eef4ef;color:#14532d;font-weight:700" disabled>🕐 My recent hours</button>
+  <button id="myBtn" disabled>🕐 My recent hours</button>
   <div id="myPanel" style="display:none;margin-top:10px;text-align:left"></div></div>
 </section>
 
@@ -82,12 +84,6 @@ th{color:#14532d}
   </div>
   <div id="mgrPanel" style="display:none">
     <div class="card"><b>Who's in now</b><div id="liveBoard"></div></div>
-    <div class="card"><b>Workplace (geofence 1 km)</b>
-      <input id="siteName" placeholder="e.g. Gaucho">
-      <button id="useLoc" style="width:100%">📍 Use my current location</button>
-      <div class="small" id="siteCoords"></div>
-      <button id="saveSite" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Save workplace</button>
-      <div id="siteList" class="small"></div></div>
     <div class="card"><b>Add employee</b>
       <input id="newName" placeholder="Full name"><input id="newRole" placeholder="Role (optional)">
       <input id="newPin" type="text" inputmode="numeric" placeholder="4–6 digit PIN (unique per person)">
@@ -98,14 +94,20 @@ th{color:#14532d}
       <textarea id="bulkText" rows="8" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #dbe7dd;border-radius:12px" placeholder="Anna Example; Chef&#10;Ben Example; Bar; 4821&#10;Cara Example"></textarea>
       <button id="bulkAdd" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Add everyone in the list</button>
       <pre id="bulkResult" style="white-space:pre-wrap;font-size:14px"></pre></div>
-    <div class="card"><b>📦 Archive</b>
-      <div class="small">People who have left. Their hours stay saved here and in the payroll CSV.</div>
-      <div id="archiveList" style="margin-top:8px"></div></div>
     <div class="card"><b>Hours & payroll</b>
       <button id="exportCsv" style="width:100%">⬇ Download CSV for payroll (Helsinki time)</button>
       <button id="backupBtn" style="width:100%;margin-top:8px">⬇ Download backup (JSON, no PINs)</button>
       <button id="unlockBtn" style="width:100%;margin-top:8px">🔓 Clear PIN lockouts</button>
       <div id="shiftList" style="margin-top:10px"></div></div>
+    <div class="card"><b>Workplace (geofence 1 km)</b>
+      <input id="siteName" placeholder="e.g. Gaucho">
+      <button id="useLoc" style="width:100%">📍 Use my current location</button>
+      <div class="small" id="siteCoords"></div>
+      <button id="saveSite" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Save workplace</button>
+      <div id="siteList" class="small"></div></div>
+    <div class="card"><b>📦 Archive</b>
+      <div class="small">People who have left. Their hours stay saved here and in the payroll CSV.</div>
+      <div id="archiveList" style="margin-top:8px"></div></div>
   </div>
 </section>
 </main>
@@ -132,6 +134,7 @@ function updateBtn(){
   else if(prox){ $('dist').textContent='Workplace not set up yet — ask your manager.'; $('dist').className='err'; }
   $('padPunch').disabled = !(sel&&pin.length>=4&&prox&&prox.inRange);
   $('myBtn').disabled = !(sel&&pin.length>=4);
+  $('myBtn').classList.toggle('ready', !!(sel&&pin.length>=4));
 }
 async function checkProximity(){
   if(!myPos) return;
