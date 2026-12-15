@@ -104,13 +104,28 @@ function bodyJson(req) {
     req.on('end', () => { try { resolve(tooBig ? {} : JSON.parse(data || '{}')); } catch { resolve({}); } });
   });
 }
+function getManagers(db) {
+  if (!Array.isArray(db.managers)) db.managers = [];
+  if (!db.managers.length && db.managerPinHash) {
+    db.managers.push({ id: crypto.randomUUID(), name: 'Manager', pinHash: db.managerPinHash, pinPlain: null });
+  }
+  return db.managers;
+}
+function syncLegacyPin(db) {
+  const ms = getManagers(db);
+  db.managerPinHash = ms.length ? ms[0].pinHash : null;
+}
+function randomManagerPin() {
+  let p; do { p = String(crypto.randomInt(100000, 1000000)); } while (weakPin(p));
+  return p;
+}
 function isManager(req, db) {
   const key = 'mgr:' + clientIp(req);
-  if (lockedFor(key)) return false;
+  if (lockedFor(key)) return null;
   const pin = req.headers['x-manager-pin'];
-  const ok = !!db.managerPinHash && !!pin && verifyPin(pin, db.managerPinHash);
-  if (ok) clearFails(key); else if (pin) recordFail(key);
-  return ok;
+  const mgr = pin ? getManagers(db).find(m => verifyPin(pin, m.pinHash)) || null : null;
+  if (mgr) clearFails(key); else if (pin) recordFail(key);
+  return mgr;
 }
 const helsinki = new Intl.DateTimeFormat('fi-FI', {
   timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
@@ -129,7 +144,7 @@ const server = http.createServer(async (req, res) => {
   // ---------- Public API (no coordinates, no who's-in, no times) ----------
   if (url.pathname === '/api/state' && req.method === 'GET') {
     return send(res, 200, {
-      setupDone: !!db.managerPinHash && db.worksites.length > 0,
+      setupDone: (!!db.managerPinHash || (Array.isArray(db.managers) && db.managers.length > 0)) && db.worksites.length > 0,
       worksiteNames: db.worksites.map(w => w.name),
       employees: db.employees.filter(e => e.active !== false && !e.deleted)
         .map(e => ({ id: e.id, name: e.name, role: e.role || '' })),
@@ -225,16 +240,18 @@ const server = http.createServer(async (req, res) => {
   // ---------- Manager API ----------
   if (url.pathname === '/api/admin/setup-manager' && req.method === 'POST') {
     const b = await bodyJson(req);
-    if (db.managerPinHash) return send(res, 400, { error: 'Manager PIN already set' });
+    if (getManagers(db).length) return send(res, 400, { error: 'Manager PIN already set' });
     if (!b.pin || !/^\d{6,}$/.test(String(b.pin))) return send(res, 400, { error: 'Manager PIN must be at least 6 digits' });
     if (weakPin(b.pin)) return send(res, 400, { error: 'That PIN is too easy to guess — pick another' });
-    db.managerPinHash = hashPin(b.pin);
+    db.managers.push({ id: crypto.randomUUID(), name: String(b.name || 'Manager').slice(0, 60), pinHash: hashPin(b.pin), pinPlain: String(b.pin) });
+    syncLegacyPin(db);
     db.audit.push({ at: new Date().toISOString(), action: 'manager-pin-set' });
     save(db);
     return send(res, 200, { ok: true });
   }
   if (url.pathname.startsWith('/api/admin/')) {
-    if (!isManager(req, db)) {
+    const currentMgr = isManager(req, db);
+    if (!currentMgr) {
       const locked = lockedFor('mgr:' + clientIp(req));
       return send(res, locked ? 429 : 401, { error: locked ? `Too many wrong manager PINs. Try again in ${locked} min.` : 'Manager PIN required or wrong' });
     }
@@ -244,9 +261,45 @@ const server = http.createServer(async (req, res) => {
         worksites: db.worksites,
         employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null })),
         archived: db.employees.filter(e => e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', pin: e.pinPlain || null })),
+        managers: getManagers(db).map(m => ({ id: m.id, name: m.name, pin: m.pinPlain || null })),
+        currentManagerId: currentMgr.id,
         shifts: db.shifts.slice(-2000),
         audit: db.audit.slice(-100),
       });
+    }
+    if (url.pathname === '/api/admin/manager' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const name = String(b.name || '').trim().slice(0, 60);
+      if (!name) return send(res, 400, { error: 'Manager name required' });
+      const ms = getManagers(db);
+      if (ms.some(m => m.name.toLowerCase() === name.toLowerCase())) return send(res, 400, { error: 'A manager with that name already exists' });
+      let pin = String(b.pin || '');
+      if (!pin || pin === 'RANDOM') pin = randomManagerPin();
+      else if (!/^\d{6,}$/.test(pin) || weakPin(pin)) return send(res, 400, { error: 'Manager PIN must be at least 6 digits and not easy to guess' });
+      const m = { id: crypto.randomUUID(), name, pinHash: hashPin(pin), pinPlain: pin };
+      ms.push(m); syncLegacyPin(db);
+      db.audit.push({ at: new Date().toISOString(), action: 'manager-added', detail: `${name} (by ${currentMgr.name})` });
+      save(db); return send(res, 200, { ok: true, id: m.id, pin });
+    }
+    if (url.pathname === '/api/admin/manager/pin' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const m = getManagers(db).find(x => x.id === b.id); if (!m) return send(res, 404, { error: 'Not found' });
+      let pin = String(b.pin || '');
+      if (pin === 'RANDOM') pin = randomManagerPin();
+      else if (!/^\d{6,}$/.test(pin) || weakPin(pin)) return send(res, 400, { error: 'Manager PIN must be at least 6 digits and not easy to guess' });
+      m.pinHash = hashPin(pin); m.pinPlain = pin; syncLegacyPin(db);
+      db.audit.push({ at: new Date().toISOString(), action: 'manager-pin-reset', detail: `${m.name} (by ${currentMgr.name})` });
+      save(db); return send(res, 200, { ok: true, pin });
+    }
+    if (url.pathname === '/api/admin/manager/remove' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const ms = getManagers(db);
+      const i = ms.findIndex(x => x.id === b.id); if (i < 0) return send(res, 404, { error: 'Not found' });
+      if (ms.length <= 1) return send(res, 400, { error: 'At least one manager must remain' });
+      if (ms[i].id === currentMgr.id) return send(res, 400, { error: "You can't remove the manager you're logged in as — log in with another manager PIN to remove this one" });
+      const [removed] = ms.splice(i, 1); syncLegacyPin(db);
+      db.audit.push({ at: new Date().toISOString(), action: 'manager-removed', detail: `${removed.name} (by ${currentMgr.name})` });
+      save(db); return send(res, 200, { ok: true });
     }
     if (url.pathname === '/api/admin/worksite' && req.method === 'POST') {
       const b = await bodyJson(req);
@@ -374,7 +427,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/admin/backup.json' && req.method === 'GET') {
       const { managerPinHash, ...rest } = db;
-      const safe = { ...rest, employees: db.employees.map(({ pinHash, pinPlain, ...e }) => e) };
+      const safe = { ...rest, employees: db.employees.map(({ pinHash, pinPlain, ...e }) => e), managers: getManagers(db).map(({ pinHash, pinPlain, ...m }) => m) };
       return send(res, 200, JSON.stringify(safe, null, 2), 'application/json');
     }
     if (url.pathname === '/api/admin/export.csv' && req.method === 'GET') {
