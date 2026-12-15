@@ -181,6 +181,25 @@ const server = http.createServer(async (req, res) => {
     const radius = site.radiusM || RADIUS_M;
     if (dist > radius) return send(res, 403, { error: `Too far from ${site.name}: about ${coarseM(dist)} m away. You must be within ${radius} m to check in/out.`, distanceM: coarseM(dist) });
 
+    // Phone check: a device binds to the first employee who punches from it.
+    // Punching for someone else on a bound phone still works, but is flagged.
+    const devId = typeof b.deviceId === 'string' && b.deviceId ? b.deviceId.slice(0, 64) : null;
+    let deviceFlag = null, deviceOwnerName = null;
+    if (devId) {
+      const owner = db.employees.find(e => Array.isArray(e.deviceIds) && e.deviceIds.includes(devId));
+      if (!owner) {
+        emp.deviceIds = Array.isArray(emp.deviceIds) ? emp.deviceIds : [];
+        if (!emp.deviceIds.includes(devId)) {
+          emp.deviceIds.push(devId);
+          if (emp.deviceIds.length > 5) emp.deviceIds = emp.deviceIds.slice(-5);
+        }
+      } else if (owner.id !== emp.id) {
+        deviceFlag = `Punched on ${owner.name}'s phone`;
+        deviceOwnerName = owner.name;
+      }
+    }
+    const deviceWarning = deviceFlag ? `This phone is registered to ${deviceOwnerName} — this punch has been flagged for the manager.` : null;
+
     const now = new Date();
     const openShift = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
     if (openShift) {
@@ -194,8 +213,9 @@ const server = http.createServer(async (req, res) => {
       openShift.checkOut = now.toISOString();
       openShift.checkOutDistanceM = dist;
       openShift.checkOutAccuracyM = typeof b.accuracy === 'number' ? Math.round(b.accuracy) : null;
+      if (deviceFlag) openShift.checkOutDeviceFlag = deviceFlag;
       save(db);
-      return send(res, 200, { action: 'checked-out', at: openShift.checkOut, distanceM: coarseM(dist), name: emp.name, siteName: site.name });
+      return send(res, 200, { action: 'checked-out', at: openShift.checkOut, distanceM: coarseM(dist), name: emp.name, siteName: site.name, deviceWarning });
     }
     const lastOut = db.shifts.filter(s => s.employeeId === emp.id && s.checkOut)
       .sort((a, z) => new Date(z.checkOut) - new Date(a.checkOut))[0];
@@ -208,9 +228,10 @@ const server = http.createServer(async (req, res) => {
       checkInDistanceM: dist, checkOutDistanceM: null,
       checkInAccuracyM: typeof b.accuracy === 'number' ? Math.round(b.accuracy) : null,
       checkOutAccuracyM: null, note: '',
+      deviceFlag: deviceFlag || null,
     };
     db.shifts.push(shift); save(db);
-    return send(res, 200, { action: 'checked-in', at: shift.checkIn, distanceM: coarseM(dist), name: emp.name, siteName: site.name });
+    return send(res, 200, { action: 'checked-in', at: shift.checkIn, distanceM: coarseM(dist), name: emp.name, siteName: site.name, deviceWarning });
   }
 
   if (url.pathname === '/api/my-activity' && req.method === 'POST') {
@@ -259,7 +280,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
       return send(res, 200, {
         worksites: db.worksites,
-        employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null })),
+        employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null, phones: Array.isArray(e.deviceIds) ? e.deviceIds.length : 0 })),
         archived: db.employees.filter(e => e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', pin: e.pinPlain || null })),
         managers: getManagers(db).map(m => ({ id: m.id, name: m.name, pin: m.pinPlain || null })),
         currentManagerId: currentMgr.id,
@@ -387,6 +408,13 @@ const server = http.createServer(async (req, res) => {
       db.audit.push({ at: new Date().toISOString(), action: e.active ? 'employee-reactivated' : 'employee-deactivated', detail: e.name });
       save(db); return send(res, 200, { ok: true });
     }
+    if (url.pathname === '/api/admin/employee/device-reset' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
+      e.deviceIds = [];
+      db.audit.push({ at: new Date().toISOString(), action: 'employee-phone-unlinked', detail: `${e.name} (by ${currentMgr.name})` });
+      save(db); return send(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/admin/employee/delete' && req.method === 'POST') {
       const b = await bodyJson(req);
       const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
@@ -442,6 +470,7 @@ const server = http.createServer(async (req, res) => {
         const hrsNum = s.checkOut ? (new Date(s.checkOut) - new Date(s.checkIn)) / 3600000 : null;
         if (hrsNum !== null && hrsNum > MAX_SHIFT_H) flags.push(`OVER ${MAX_SHIFT_H}H`);
         if ((s.note || '').includes('Manager')) flags.push('MANAGER-EDITED');
+        if (s.deviceFlag || s.checkOutDeviceFlag) flags.push('SHARED-PHONE');
         rows.push([
           nameOf(s.employeeId), siteOf(s.worksiteId),
           helsinki.format(new Date(s.checkIn)),
