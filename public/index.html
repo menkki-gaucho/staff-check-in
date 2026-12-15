@@ -33,9 +33,12 @@ input:focus,select:focus{border-color:#22c55e;box-shadow:0 0 0 3px rgba(34,197,9
 #empList{max-height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #eef3ee;padding:7px 6px;text-align:left}
 th{color:#14532d}
-.tabs{display:flex;gap:6px;margin-bottom:16px;background:#e2e8f0;padding:5px;border-radius:999px;box-shadow:inset 0 1px 4px rgba(20,60,35,.12)}
-.tabs button{flex:1;background:transparent;box-shadow:none;border-radius:999px;font-weight:700;color:#475569;padding:11px}
-.tabs button.sel{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;box-shadow:0 4px 12px rgba(22,163,74,.4)}
+.tabs{display:flex;gap:8px;padding:10px 12px 0;max-width:560px;margin:0 auto}
+.tabs button{flex:1;box-shadow:none;border-radius:14px;font-weight:800;font-size:17px;padding:13px;border:2px solid transparent}
+#tabEmp{background:#dcfce7;color:#14532d}
+#tabEmp.sel{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;box-shadow:0 4px 12px rgba(22,163,74,.4)}
+#tabMgr{background:#dbeafe;color:#1e3a8a}
+#tabMgr.sel{background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.4)}
 .rosterRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eef3ee}
 .rosterRow button{font-size:13px;padding:7px 11px;background:#eef4ef;color:#14532d;font-weight:600}
 #banner{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99;max-width:86vw;min-width:240px;padding:24px 28px;border-radius:18px;font-size:22px;font-weight:800;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .18s ease;white-space:pre-line}
@@ -47,6 +50,7 @@ th{color:#14532d}
 #myBtn.ready{background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.45)}
 .keys button.punch:disabled{opacity:.45;box-shadow:none}
 </style></head><body>
+<div class="tabs"><button id="tabEmp" class="sel">🧑‍🍳 Employee</button><button id="tabMgr">👔 Manager</button></div>
 <header>⏰ Staff Check-In</header>
 <div id="banner"></div>
 <div id="pinModal" style="display:none;position:fixed;inset:0;background:rgba(20,40,25,.45);z-index:60;align-items:center;justify-content:center;padding:18px">
@@ -60,8 +64,6 @@ th{color:#14532d}
   </div>
 </div>
 <main>
-<div class="tabs"><button id="tabEmp" class="sel">Employee</button><button id="tabMgr">Manager</button></div>
-
 <section id="empView">
   <div class="card" id="gpsCard"><div id="gps" class="small">Getting your location… allow location when asked. Location is only used when you punch — no continuous tracking.</div>
   <div id="dist" style="font-size:15px;font-weight:700;margin-top:3px"></div>
