@@ -127,11 +127,12 @@ th{color:#c6a45f}
       <textarea id="bulkText" rows="8" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #dbe7dd;border-radius:12px" placeholder="Anna Example; Chef&#10;Ben Example; Bar; 4821&#10;Cara Example"></textarea>
       <button id="bulkAdd" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Add everyone in the list</button>
       <pre id="bulkResult" style="white-space:pre-wrap;font-size:14px"></pre></div>
-    <div class="card"><b>Hours & payroll</b>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>💶 Hours & payroll</b><button id="payToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
+      <div id="payBody" style="display:none;margin-top:8px">
       <button id="exportCsv" style="width:100%">⬇ Download CSV for payroll (Helsinki time)</button>
       <button id="backupBtn" style="width:100%;margin-top:8px">⬇ Download backup (JSON, no PINs)</button>
       <button id="unlockBtn" style="width:100%;margin-top:8px">🔓 Clear PIN lockouts</button>
-      <div id="shiftList" style="margin-top:10px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div>
+      <div id="shiftList" style="margin-top:10px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div></div>
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📍 Workplace (geofence)</b><button id="siteToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
       <div id="siteBody" style="display:none;margin-top:8px">
       <input id="siteName" placeholder="e.g. Gaucho">
@@ -158,7 +159,7 @@ th{color:#c6a45f}
 let state=null, sel=null, pin='', myPos=null, myAcc=null, prox=null, siteLatLon=null, mgrPin='', mgrData=null;
 let prevOpenIds=null, prevFlagIds=null, mgrAudio=null, mgrSoundOn=true; try{ mgrSoundOn=localStorage.getItem('mgrSound')!=='off'; }catch(_){}
 function mgrPing(double){ if(!mgrSoundOn) return; try{ if(navigator.vibrate) navigator.vibrate(double?[200,100,200,100,300]:120); }catch(_){} try{ mgrAudio=mgrAudio||new (window.AudioContext||window.webkitAudioContext)(); if(mgrAudio.state==='suspended') mgrAudio.resume(); const t0=mgrAudio.currentTime; (double?[880,880,1174]:[880]).forEach((f,i)=>{ const o=mgrAudio.createOscillator(), g=mgrAudio.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0.0001,t0+i*0.22); g.gain.exponentialRampToValueAtTime(0.18,t0+i*0.22+0.03); g.gain.exponentialRampToValueAtTime(0.0001,t0+i*0.22+0.2); o.connect(g); g.connect(mgrAudio.destination); o.start(t0+i*0.22); o.stop(t0+i*0.22+0.22); }); }catch(_){} }
-let rosterSorted=[], rosterTerm='', archiveOpen=false, addOpen=false, siteOpen=false, mgrsOpen=false;
+let rosterSorted=[], rosterTerm='', archiveOpen=false, addOpen=false, siteOpen=false, mgrsOpen=false, payOpen=false;
 let deviceId=''; try{ deviceId=localStorage.getItem('deviceId')||''; if(!deviceId){ deviceId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('dev-'+Date.now()+'-'+Math.random().toString(36).slice(2,12)); localStorage.setItem('deviceId',deviceId); } }catch(_){ deviceId=''; }
 const $=id=>document.getElementById(id);
 let bannerTimer=null;
@@ -355,6 +356,7 @@ window.saveFixShift=async()=>{ if(!fixTarget)return; const v=$('fixWhen').value;
 $('addToggle').onclick=()=>{ addOpen=!addOpen; $('addBody').style.display=addOpen?'':'none'; $('bulkCard').style.display=addOpen?'':'none'; $('addToggle').textContent=addOpen?'Hide':'＋ Add people'; };
 $('siteToggle').onclick=()=>{ siteOpen=!siteOpen; $('siteBody').style.display=siteOpen?'':'none'; $('siteToggle').textContent=siteOpen?'Hide':'Show'; };
 $('mgrsToggle').onclick=()=>{ mgrsOpen=!mgrsOpen; $('mgrsBody').style.display=mgrsOpen?'':'none'; $('mgrsToggle').textContent=mgrsOpen?'Hide':'Show'; };
+$('payToggle').onclick=()=>{ payOpen=!payOpen; $('payBody').style.display=payOpen?'':'none'; $('payToggle').textContent=payOpen?'Hide':'Show'; };
 $('archiveToggle').onclick=()=>{ archiveOpen=!archiveOpen; $('archiveBody').style.display=archiveOpen?'':'none'; $('archiveToggle').textContent=archiveOpen?'Hide':'Show'; };
 $('rosterSearch').addEventListener('input', ()=>{ rosterTerm=$('rosterSearch').value; if(window._renderRoster) window._renderRoster(); });
 $('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; prevOpenIds=null; prevFlagIds=null; await loadManager(); };
