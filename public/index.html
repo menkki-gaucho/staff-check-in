@@ -83,7 +83,7 @@ th{color:#14532d}
   <div class="keys" id="keys"></div>
   <div id="punchHint" class="small" style="text-align:center;margin-top:8px"></div>
   <p id="msg"></p>
-  <button id="myBtn" disabled>🕐 My recent hours</button>
+  <button id="myBtn">🕐 My recent hours</button>
   <div id="myPanel" style="display:none;margin-top:10px;text-align:left"></div></div>
 </section>
 
@@ -158,7 +158,6 @@ function updateBtn(){
   const hint=$('punchHint'); if(hint){ hint.textContent = !sel ? '👆 First tap your name above' : pin.length<4 ? '🔢 Now enter your PIN' : !prox ? '📍 Waiting for your location…' : !prox.setupDone ? '⚠️ No workplace is set up yet — tell your manager' : !prox.inRange ? `🚫 Too far from ${prox.siteName} to punch` : '✅ Ready — tap the green button'; }
   else if(prox){ $('dist').textContent='Workplace not set up yet — ask your manager.'; $('dist').className='err'; }
   $('padPunch').disabled = !(sel&&pin.length>=4&&prox&&prox.inRange);
-  $('myBtn').disabled = !(sel&&pin.length>=4);
   $('myBtn').classList.toggle('ready', !!(sel&&pin.length>=4));
 }
 async function checkProximity(){
@@ -214,6 +213,7 @@ async function doPunch(){
 }
 $('myBtn').onclick=async()=>{
   if($('myPanel').style.display!=='none'){ $('myPanel').style.display='none'; return; }
+  if(!sel||pin.length<4){ showBanner('👆 Select your name and enter your PIN first', false); window.scrollTo({top:0,behavior:'smooth'}); return; }
   const r=await fetch('/api/my-activity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:sel,pin})});
   const j=await r.json();
   if(!r.ok){ showBanner('⛔ '+(j.error||'Failed'),false); return; }
@@ -233,23 +233,24 @@ async function loadManager(){
   if(!r.ok){ const em=(await r.json()).error||'Wrong manager PIN'; $('mgrMsg').textContent=em; showBanner('⛔ '+em,false); return false; }
   mgrData=await r.json();
   $('mgrLogin').style.display='none';$('mgrPanel').style.display='';
+  const allEmps=mgrData.employees.concat(mgrData.archived||[]);
   const open=mgrData.shifts.filter(s=>!s.checkOut);
   $('liveBoard').innerHTML=open.map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};const hrs=(Date.now()-new Date(s.checkIn))/3600000;return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0"><span>🟢 ${esc(e.name||'')} since ${new Date(s.checkIn).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${hrs>16?' ⚠️ over 16 h — forgotten check-out?':''}</span><button onclick="fixShift('${s.id}')">Fix</button></div>`;}).join('')||'<span class="small">Nobody checked in.</span>';
-  $('siteList').innerHTML=mgrData.worksites.map(w=>`<div>${esc(w.name)} — ${w.lat.toFixed(4)}, ${w.lon.toFixed(4)} · ${w.radiusM||1000} m <button onclick="setRadius('${w.id}','${esc(w.name)}',${w.radiusM||1000})">Radius</button> <button onclick="deleteSite('${w.id}','${esc(w.name)}')">Delete</button></div>`).join('')||'<span class="small">No workplace saved yet.</span>';
+  $('siteList').innerHTML=mgrData.worksites.map(w=>`<div>${esc(w.name)} — ${w.lat.toFixed(4)}, ${w.lon.toFixed(4)} · ${w.radiusM||1000} m <button onclick="setRadius('${w.id}')">Radius</button> <button onclick="deleteSite('${w.id}')">Delete</button></div>`).join('')||'<span class="small">No workplace saved yet.</span>';
   const fmtST=iso=>{ const d=new Date(iso); const sameDay=d.toDateString()===new Date().toDateString(); return (sameDay?'':d.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})+' ')+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); };
   $('roster').innerHTML=mgrData.employees.map(e=>{ const esh=mgrData.shifts.filter(s=>s.employeeId===e.id); const openSh=esh.find(s=>!s.checkOut); const lastOut=esh.filter(s=>s.checkOut).sort((a,z)=>new Date(z.checkOut)-new Date(a.checkOut))[0]; const status=openSh?`<span style="color:#16a34a;font-weight:800">🟢 IN since ${fmtST(openSh.checkIn)}</span>`:lastOut?`<span style="color:#dc2626;font-weight:700">🔴 OUT ${fmtST(lastOut.checkOut)}</span>`:'<span class="small">⚪ No shifts yet</span>'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}${e.active?'':' (inactive)'}<br><span style="font-size:14px">${status}</span><br><span class="small">PIN: ${e.pin?`<b style="font-size:16px;color:#14532d">${esc(e.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span><br><span class="small">${e.phones?`📱 ${e.phones} phone${e.phones===1?'':'s'} linked`:'📱 no phone linked yet'}</span></span><span>${e.pin?`<button onclick="copyPin('${e.id}')">📋 Copy</button> `:''}<button onclick="resetPin('${e.id}')">Reset PIN</button>${e.phones?` <button onclick="resetPhone('${e.id}')">📱 Unlink phone</button>`:''}${e.active?'':` <button onclick="toggleActive('${e.id}',true)">Reactivate</button>`} <button style="background:#fef3c7;color:#92400e" onclick="deleteEmp('${e.id}')">📦 Archive</button></span></div>`; }).join('');
   $('archiveList').innerHTML=(mgrData.archived||[]).map(e=>{ const sh=mgrData.shifts.filter(s=>s.employeeId===e.id); const closed=sh.filter(s=>s.checkOut); const totH=closed.reduce((a,s)=>a+(new Date(s.checkOut)-new Date(s.checkIn))/3600000,0); const last=sh.length?new Date(sh[sh.length-1].checkIn).toLocaleDateString():'—'; return `<div class="rosterRow"><span>${esc(e.name)}${e.role?' · '+esc(e.role):''}<br><span class="small">${sh.length} shift${sh.length===1?'':'s'} · ${totH.toFixed(2).replace('.',',')} h total · last in ${last}${e.pin?` · PIN ${esc(e.pin)}`:''}</span></span><span><button onclick="restoreEmp('${e.id}')">↩ Restore</button></span></div>`; }).join('')||'<span class="small">Nobody archived yet.</span>';
   $('mgrList').innerHTML=(mgrData.managers||[]).map(m=>`<div class="rosterRow"><span>${esc(m.name)}${m.id===mgrData.currentManagerId?' <b style="color:#16a34a">(you)</b>':''}<br><span class="small">PIN: ${m.pin?`<b style="font-size:16px;color:#14532d">${esc(m.pin)}</b>`:'<i>hidden — Reset PIN to reveal a new one</i>'}</span></span><span>${m.pin?`<button onclick="copyMgrPin('${m.id}')">📋 Copy</button> `:''}<button onclick="resetMgrPin('${m.id}')">Reset PIN</button>${(mgrData.managers||[]).length>1&&m.id!==mgrData.currentManagerId?` <button style="background:#fee2e2;color:#b91c1c" onclick="removeMgr('${m.id}')">Remove</button>`:''}</span></div>`).join('')||'<span class="small">No managers yet.</span>';
-  const allEmps=mgrData.employees.concat(mgrData.archived||[]);
   const flagged=mgrData.shifts.filter(s=>s.deviceFlag||s.checkOutDeviceFlag).slice(-10).reverse();
   $('flagSummary').innerHTML=flagged.length?`<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:10px 12px"><b style="color:#b91c1c">⚠️ Shared-phone punches</b>${flagged.map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};return `<div class="small" style="color:#7f1d1d;margin-top:4px">${esc(e.name||'')} — ${new Date(s.checkIn).toLocaleString()} — ⚠️ ${esc(s.deviceFlag||s.checkOutDeviceFlag)}</div>`;}).join('')}</div>`:'';
   $('shiftList').innerHTML='<table><tr><th>Who</th><th>In</th><th>Out</th><th>Hrs</th><th></th></tr>'+mgrData.shifts.slice(-50).reverse().map(s=>{const e=allEmps.find(x=>x.id===s.employeeId)||{};const hrs=s.checkOut?((new Date(s.checkOut)-new Date(s.checkIn))/3600000).toFixed(2):'—';const fl=s.deviceFlag||s.checkOutDeviceFlag;return `<tr><td>${esc(e.name||'')}${fl?`<br><span style="color:#b91c1c;font-weight:700">⚠️ ${esc(fl)}</span>`:''}</td><td>${new Date(s.checkIn).toLocaleString()}</td><td>${s.checkOut?new Date(s.checkOut).toLocaleString():'🟢'}</td><td>${hrs}</td><td>${s.checkOut?'':`<button onclick="fixShift('${s.id}')">Fix</button>`}</td></tr>`;}).join('')+'</table>';
   return true;
 }
-window.deleteSite=async(id,name)=>{ if(!confirm(`Delete workplace "${name}"? Staff will no longer be able to punch near it.`))return;
+const findSite=id=>(mgrData?mgrData.worksites.find(x=>x.id===id):null);
+window.deleteSite=async(id)=>{ const w=findSite(id); if(!w)return; const name=w.name; if(!confirm(`Delete workplace "${name}"? Staff will no longer be able to punch near it.`))return;
   const r=await mgrFetch('/api/admin/worksite/delete',{method:'POST',body:JSON.stringify({id})});
   alert(r.ok?`Deleted ${name}`:(await r.json()).error); await loadState(); await checkProximity(); await loadManager(); };
-window.setRadius=async(id,name,cur)=>{ const v=prompt(`Punch radius for ${name} in metres (100-2000):`,cur); if(!v)return;
+window.setRadius=async(id)=>{ const w=findSite(id); if(!w)return; const v=prompt(`Punch radius for ${w.name} in metres (100-2000):`,w.radiusM||1000); if(!v)return;
   const r=await mgrFetch('/api/admin/worksite/radius',{method:'POST',body:JSON.stringify({id,radiusM:Number(v)})});
   alert(r.ok?'Radius saved':(await r.json()).error); await loadState(); await checkProximity(); await loadManager(); };
 const findEmp=id=>(mgrData?(mgrData.employees.concat(mgrData.archived||[])).find(x=>x.id===id):null);
