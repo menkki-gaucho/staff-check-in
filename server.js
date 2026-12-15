@@ -207,11 +207,15 @@ const server = http.createServer(async (req, res) => {
     const deviceWarning = deviceFlag ? `This phone is registered to ${deviceOwnerName} — this punch has been flagged for the manager.` : null;
 
     const now = new Date();
+    const want = b.action === 'in' ? 'in' : b.action === 'out' ? 'out' : null;
     const openShift = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
     if (openShift) {
       const ageH = (now - new Date(openShift.checkIn)) / 3600000;
       if (ageH > MAX_SHIFT_H) {
         return send(res, 409, { error: `You have an open shift from ${helsinki.format(new Date(openShift.checkIn))} (forgot to check out?). Ask your manager to fix it — this punch was NOT recorded.` });
+      }
+      if (want === 'in') {
+        return send(res, 409, { error: `You are already checked in (since ${helsinki.format(new Date(openShift.checkIn))}). Tap CHECK OUT when you leave.` });
       }
       if (now - new Date(openShift.checkIn) < DUPLICATE_WINDOW_MS) {
         return send(res, 409, { error: 'You just checked in a moment ago — duplicate punch ignored.' });
@@ -222,6 +226,9 @@ const server = http.createServer(async (req, res) => {
       if (deviceFlag) openShift.checkOutDeviceFlag = deviceFlag;
       save(db);
       return send(res, 200, { action: 'checked-out', at: openShift.checkOut, distanceM: coarseM(dist), name: emp.name, siteName: site.name, deviceWarning });
+    }
+    if (want === 'out') {
+      return send(res, 409, { error: 'You are not checked in. Tap CHECK IN first.' });
     }
     const lastOut = db.shifts.filter(s => s.employeeId === emp.id && s.checkOut)
       .sort((a, z) => new Date(z.checkOut) - new Date(a.checkOut))[0];
