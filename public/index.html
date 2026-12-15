@@ -167,7 +167,9 @@ let bannerTimer=null;
 function showBanner(text,ok){ const b=$('banner'); b.textContent=text; b.className='show '+(ok?'okB':'errB'); if(!ok&&navigator.vibrate)navigator.vibrate(200); clearTimeout(bannerTimer); bannerTimer=setTimeout(()=>{b.className='';}, ok?4500:9000); }
 $('banner').onclick=()=>{ $('banner').className=''; clearTimeout(bannerTimer); };
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let autoPicked=false;
 async function loadState(){ state=await (await fetch('/api/state')).json(); renderEmps(); updateBtn();
+  if(!autoPicked){ autoPicked=true; try{ const le=localStorage.getItem('lastEmp'); if(le&&state.employees.some(e=>e.id===le)) pick(le); }catch(_){}}
   $('siteNames').textContent=(state.worksiteNames&&state.worksiteNames.length)?`🏠 Workplace: ${state.worksiteNames.join(', ')}`:'';
   if(state.hasManager){ $('mgrSetup').style.display='none'; $('mgrLoginLabel').textContent='Manager PIN'; } }
 let searchQ='';
@@ -234,7 +236,7 @@ function pickQuote(action){ const arr=action==='checked-in'?QUOTES_IN:QUOTES_OUT
 let clockInt=null, clockData=null;
 function fmtElapsed(ms){ const s=Math.max(0,Math.floor(ms/1000)); const p=n=>String(n).padStart(2,'0'); return `${p(Math.floor(s/3600))}:${p(Math.floor(s%3600/60))}:${p(s%60)}`; }
 function renderClock(){ if(!clockData) return; $('clockTime').textContent=fmtElapsed(Date.now()-new Date(clockData.at).getTime()); }
-function startClock(empId, at, name){ clockData={empId, at, name}; try{ localStorage.setItem('myShift', JSON.stringify(clockData)); }catch(_){} $('clockName').textContent=name; $('clockSince').textContent='Checked in at '+new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); $('clockCard').style.display=''; renderClock(); if(clockInt) clearInterval(clockInt); clockInt=setInterval(renderClock, 1000); }
+function startClock(empId, at, name){ clockData={empId, at, name}; try{ localStorage.setItem('myShift', JSON.stringify(clockData)); }catch(_){} $('clockName').textContent=name; $('clockSince').textContent='Checked in at '+new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); $('clockCard').style.display=''; renderClock(); try{ $('clockCard').scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(_){} if(clockInt) clearInterval(clockInt); clockInt=setInterval(renderClock, 1000); }
 function hideClock(){ if(clockInt){ clearInterval(clockInt); clockInt=null; } clockData=null; $('clockCard').style.display='none'; }
 function stopClock(){ hideClock(); try{ localStorage.removeItem('myShift'); }catch(_){} }
 async function doPunch(action){
@@ -244,7 +246,7 @@ async function doPunch(action){
   const j=await r.json();
   $('msg').textContent = r.ok?`✅ ${j.name}: ${j.action} at ${new Date(j.at).toLocaleTimeString()} (${j.distanceM} m from ${j.siteName})\n${pickQuote(j.action)}${j.deviceWarning?`\n⚠️ ${j.deviceWarning}`:''}`:'⛔ '+(j.error||'Failed');
   $('msg').className=r.ok?'ok':'err'; showBanner($('msg').textContent, r.ok); pin='';drawPin(); updateBtn();
-  if(r.ok){ if(j.action==='checked-in') startClock(sel, j.at, j.name); else if(j.action==='checked-out') stopClock(); }
+  if(r.ok){ try{ localStorage.setItem('lastEmp', sel); }catch(_){} if(j.action==='checked-in') startClock(sel, j.at, j.name); else if(j.action==='checked-out') stopClock(); }
 }
 $('myBtn').onclick=async()=>{
   if($('myPanel').style.display!=='none'){ $('myPanel').style.display='none'; return; }
@@ -260,6 +262,8 @@ $('myBtn').onclick=async()=>{
   const openS=j.shifts.find(s=>!s.checkOut); if(openS) startClock(sel, openS.checkIn, j.name); else if(clockData&&clockData.empId===sel) stopClock();
 };
 // Manager
+document.addEventListener('keydown', e=>{ const tag=(e.target&&e.target.tagName)||''; if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return; if($('empView').style.display==='none') return; if($('pinModal').style.display!=='none'||$('fixModal').style.display!=='none'||$('empModal').style.display!=='none') return; if(/^\d$/.test(e.key)){ if(pin.length<6){ pin+=e.key; drawPin(); updateBtn(); } } else if(e.key==='Backspace'){ pin=pin.slice(0,-1); drawPin(); updateBtn(); } });
+$('mgrPin').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('mgrGo').click(); } });
 $('tabEmp').onclick=()=>{ $('empView').style.display='';$('mgrView').style.display='none';$('tabEmp').classList.add('sel');$('tabMgr').classList.remove('sel'); $('capLabel').textContent='STAFF CHECK-IN'; };
 $('tabMgr').onclick=()=>{ $('empView').style.display='none';$('mgrView').style.display='';$('tabMgr').classList.add('sel');$('tabEmp').classList.remove('sel'); $('capLabel').textContent='MANAGER DASHBOARD'; };
 $('mgrSetup').onclick=async()=>{ const p=$('mgrPin').value; const r=await fetch('/api/admin/setup-manager',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p})}); const t=r.ok?'Manager PIN set. Now tap Open manager view.':(await r.json()).error; $('mgrMsg').textContent=t; showBanner((r.ok?'✅ ':'⛔ ')+t, r.ok); };
