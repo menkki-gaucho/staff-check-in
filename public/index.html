@@ -120,39 +120,30 @@ th{color:#c6a45f}
   </div>
   <div id="mgrPanel" style="display:none">
     <div style="text-align:right;margin-bottom:8px"><span class="small" id="mgrUpdated" style="margin-right:8px"></span><button id="mgrSound" style="font-size:13px;padding:7px 12px;margin-right:6px">🔊 Sound on</button><button id="mgrLogout" style="font-size:13px;padding:7px 12px">Log out</button></div>
-    <div class="card"><b>Who's in now</b><div id="liveBoard"></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>Recent check-outs</b><button id="recentToggle" style="font-size:13px;padding:6px 12px">Show</button></div><div id="recentBody" style="display:none"><div id="recentOuts"></div></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📋 FOH opening/closing tasks <span id="mgrListsProg" class="small"></span></b><button id="mgrListsToggle" style="font-size:13px;padding:6px 12px">Show</button></div><div id="mgrListsBody" style="display:none;margin-top:8px"></div></div>
-    <div class="card" id="flagCard" style="display:none;background:#2b1a16;border-color:#7a3b2e"><div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#eda08d">⚠️ Shared-phone punches <span id="flagCount"></span></b><button id="flagToggle" style="font-size:13px;padding:6px 12px">Hide</button></div><div id="flagBody"><div id="flagSummary" style="max-height:220px;overflow-y:auto;padding-right:2px"></div></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>👥 Employees</b><button id="addToggle" style="font-size:13px;padding:6px 12px">＋ Add people</button></div>
+    <div class="card"><b id="boardTitle" style="cursor:pointer">Who's in now <span class="chev">▾</span></b><div id="boardBody"><div id="liveBoard"></div></div></div>
+    <div class="card"><b id="recentTitle" style="cursor:pointer">Recent check-outs <span class="chev">▸</span></b><div id="recentBody" style="display:none"><div id="recentOuts"></div></div></div>
+    <div class="card"><b id="listsTitle" style="cursor:pointer">📋 FOH opening/closing tasks <span id="mgrListsProg" class="small"></span> <span class="chev">▸</span></b><div id="mgrListsBody" style="display:none;margin-top:8px"></div></div>
+    <div class="card" id="flagCard" style="display:none;background:#2b1a16;border-color:#7a3b2e"><b id="flagTitle" style="color:#eda08d;cursor:pointer">⚠️ Shared-phone punches <span id="flagCount"></span> <span class="chev">▾</span></b><div id="flagBody"><div id="flagSummary" style="max-height:220px;overflow-y:auto;padding-right:2px"></div></div></div>
+    <div class="card"><b id="empTitle" style="cursor:pointer">👥 Employees <span class="chev">▾</span></b>
+      <div id="empBody">
+      <div id="addHead" style="cursor:pointer;font-weight:700;margin-top:8px">＋ Add people <span class="chev">▸</span></div>
       <div id="addBody" style="display:none;margin-top:8px">
       <input id="newName" placeholder="Full name"><input id="newRole" placeholder="Role (optional)">
       <input id="newPin" type="text" inputmode="numeric" placeholder="4–6 digit PIN (unique per person)">
       <button id="addEmp" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">Add employee</button></div>
-      <input id="rosterSearch" placeholder="🔍 Search employees…" style="margin-top:10px"><button id="bulkJump" style="width:100%;margin-top:8px;font-size:14px">📋 Add many at once (paste a list)</button><div id="roster" style="margin-top:8px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div>
+      <input id="rosterSearch" placeholder="🔍 Search employees…" style="margin-top:10px"><button id="bulkJump" style="width:100%;margin-top:8px;font-size:14px">📋 Add many at once (paste a list)</button><div id="roster" style="margin-top:8px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div></div>
     <div class="card" id="bulkCard" style="display:none"><b>Add many at once</b>
       <p class="small">One person per line: <b>Name; Role; PIN</b> — role and PIN optional. Leave the PIN out and a random 4-digit PIN is generated. Names already on the roster are skipped, never duplicated.</p>
       <textarea id="bulkText" rows="8" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #dbe7dd;border-radius:12px" placeholder="Anna Example; Chef&#10;Ben Example; Bar; 4821&#10;Cara Example"></textarea>
       <button id="bulkAdd" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Add everyone in the list</button>
       <pre id="bulkResult" style="white-space:pre-wrap;font-size:14px"></pre></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>💶 Hours & payroll</b><button id="payToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
+    <div class="card"><b id="payTitle" style="cursor:pointer">💶 Hours & payroll <span class="chev">▸</span></b>
       <div id="payBody" style="display:none;margin-top:8px">
       <button id="exportCsv" style="width:100%">⬇ Download CSV for payroll (Helsinki time)</button>
       <button id="backupBtn" style="width:100%;margin-top:8px">⬇ Download backup (JSON, no PINs)</button>
       <button id="unlockBtn" style="width:100%;margin-top:8px">🔓 Clear PIN lockouts</button>
       <div id="shiftList" style="margin-top:10px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📍 Workplace (geofence)</b><button id="siteToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
-      <div id="siteBody" style="display:none;margin-top:8px">
-      <input id="siteName" placeholder="e.g. Gaucho">
-      <button id="useLoc" style="width:100%">📍 Use my current location</button>
-      <div class="small" id="siteCoords"></div>
-      <button id="saveSite" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Save workplace</button>
-      <div id="siteList" class="small"></div></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📦 Archive <span id="archiveCount" class="small"></span></b><button id="archiveToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
-      <div id="archiveBody" style="display:none">
-      <div class="small" style="margin-top:6px">People who have left. Their hours stay saved here and in the payroll CSV.</div>
-      <div id="archiveList" style="margin-top:8px"></div></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>👔 Managers</b><button id="mgrsToggle" style="font-size:13px;padding:6px 12px">Show</button></div>
+    <div class="card"><b id="mgrsTitle" style="cursor:pointer">👔 Managers <span class="chev">▸</span></b>
       <div id="mgrsBody" style="display:none">
       <div class="small" style="margin-top:6px">Each manager has their own name and PIN for the Manager tab. Every manager PIN gives full manager access.</div>
       <div id="mgrList" style="margin-top:8px"></div>
@@ -160,6 +151,18 @@ th{color:#c6a45f}
       <input id="newMgrPin" type="text" inputmode="numeric" placeholder="Manager PIN — 6+ digits, or leave empty for a random one">
       <button id="addMgr" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">＋ Add manager</button>
       <pre id="mgrAddResult" style="white-space:pre-wrap;font-size:14px"></pre></div></div>
+    <div class="card"><b id="siteTitle" style="cursor:pointer">📍 Workplace (geofence) <span class="chev">▸</span></b>
+      <div id="siteBody" style="display:none;margin-top:8px">
+      <input id="siteName" placeholder="e.g. Gaucho">
+      <button id="useLoc" style="width:100%">📍 Use my current location</button>
+      <div class="small" id="siteCoords"></div>
+      <button id="saveSite" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%;margin-top:8px">Save workplace</button>
+      <div id="siteList" class="small"></div></div></div>
+    <div class="card"><b id="archiveTitle" style="cursor:pointer">📦 Archive <span id="archiveCount" class="small"></span> <span class="chev">▸</span></b>
+      <div id="archiveBody" style="display:none">
+      <div class="small" style="margin-top:6px">People who have left. Their hours stay saved here and in the payroll CSV.</div>
+      <div id="archiveList" style="margin-top:8px"></div></div></div>
+
   </div>
 </section>
 </main>
@@ -271,7 +274,7 @@ $('myBtn').onclick=async()=>{
 // Manager
 document.addEventListener('keydown', e=>{ const tag=(e.target&&e.target.tagName)||''; if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return; if($('empView').style.display==='none') return; if($('pinModal').style.display!=='none'||$('fixModal').style.display!=='none'||$('empModal').style.display!=='none') return; if(/^\d$/.test(e.key)){ if(pin.length<6){ pin+=e.key; drawPin(); updateBtn(); } } else if(e.key==='Backspace'){ pin=pin.slice(0,-1); drawPin(); updateBtn(); } });
 $('mgrPin').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('mgrGo').click(); } });
-let listsDef=null, listsTicks={ opening:{}, closing:{} }, listsTimer=null, mgrListsOpen=false, recentOpen=false;
+let listsDef=null, listsTicks={ opening:{}, closing:{} }, listsTimer=null, mgrListsOpen=false, recentOpen=false, boardOpen=true, empOpen=true;
 function fmtTickTime(iso){ return new Date(iso).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
 function renderLists(){ if(!listsDef) return; $('listsRoot').innerHTML=listsDef.map(l=>{ const ticks=listsTicks[l.id]||{}; const total=l.sections.reduce((n,s)=>n+s.items.length,0); const done=l.sections.reduce((n,s)=>n+s.items.filter(i=>ticks[i.id]).length,0); return `<div style="margin-top:12px"><div style="font-weight:800;color:#c6a45f;font-size:16px">${l.title} <span class="small" style="color:#a9cc85">${done}/${total} done</span></div>`+l.sections.map(s=>`<div class="small" style="margin:8px 0 4px;font-weight:700">${esc(s.title)}</div>`+s.items.map(i=>{ const t=ticks[i.id]; return `<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #33491f"><button onclick="tickItem('${l.id}','${i.id}')" style="flex:none;width:34px;height:34px;font-size:18px;padding:0;${t?'background:linear-gradient(135deg,#c6a45f,#a8823f);color:#243b1b;font-weight:900':'background:#1c2e14;color:#5b7550'}">${t?'✓':' '}</button><span style="font-size:15px;${t?'color:#9db38c':''}">${esc(i.label)}${i.note?` <span class="small">(${esc(i.note)})</span>`:''}${t?`<br><span class="small" style="color:#a9cc85">✓ ${esc(t.name)} · ${fmtTickTime(t.at)}</span>`:''}</span></div>`; }).join('')).join('')+`</div>`; }).join(''); }
 async function fetchLists(){ try{ const j=await (await fetch('/api/checklists')).json(); listsDef=j.lists; listsTicks=j.ticks||listsTicks; renderLists(); }catch(_){} }
@@ -383,15 +386,18 @@ window.saveFixShift=async()=>{ if(!fixTarget)return; const v=$('fixWhen').value;
   const r=await mgrFetch('/api/admin/shift/note',{method:'POST',body:JSON.stringify({id:fixTarget.id,checkOut:out.toISOString()})});
   const d=await r.json().catch(()=>({})); if(!r.ok){alert(d.error||'Failed');return;}
   closeFixModal(); showBanner('✅ Shift closed — hours fixed',true); await loadManager(); };
-$('addToggle').onclick=()=>{ addOpen=!addOpen; $('addBody').style.display=addOpen?'':'none'; $('bulkCard').style.display=addOpen?'':'none'; $('addToggle').textContent=addOpen?'Hide':'＋ Add people'; };
-$('siteToggle').onclick=()=>{ siteOpen=!siteOpen; $('siteBody').style.display=siteOpen?'':'none'; $('siteToggle').textContent=siteOpen?'Hide':'Show'; };
-$('mgrsToggle').onclick=()=>{ mgrsOpen=!mgrsOpen; $('mgrsBody').style.display=mgrsOpen?'':'none'; $('mgrsToggle').textContent=mgrsOpen?'Hide':'Show'; };
-$('payToggle').onclick=()=>{ payOpen=!payOpen; $('payBody').style.display=payOpen?'':'none'; $('payToggle').textContent=payOpen?'Hide':'Show'; };
-$('flagToggle').onclick=()=>{ flagOpen=!flagOpen; $('flagBody').style.display=flagOpen?'':'none'; $('flagToggle').textContent=flagOpen?'Hide':'Show'; };
-$('bulkJump').onclick=()=>{ if(!addOpen) $('addToggle').click(); setTimeout(()=>{ try{ $('bulkCard').scrollIntoView({behavior:'smooth', block:'start'}); }catch(_){}} ,80); };
-$('recentToggle').onclick=()=>{ recentOpen=!recentOpen; $('recentBody').style.display=recentOpen?'':'none'; $('recentToggle').textContent=recentOpen?'Hide':'Show'; };
-$('mgrListsToggle').onclick=()=>{ mgrListsOpen=!mgrListsOpen; $('mgrListsBody').style.display=mgrListsOpen?'':'none'; $('mgrListsToggle').textContent=mgrListsOpen?'Hide':'Show'; };
-$('archiveToggle').onclick=()=>{ archiveOpen=!archiveOpen; $('archiveBody').style.display=archiveOpen?'':'none'; $('archiveToggle').textContent=archiveOpen?'Hide':'Show'; };
+function tog(titleId, bodyId, get, set){ const t=$(titleId); if(!t) return; const chev=t.querySelector('.chev'); const apply=()=>{ const b=$(bodyId); if(b) b.style.display=get()?'':'none'; if(chev) chev.textContent=get()?'▾':'▸'; }; t.onclick=()=>{ set(!get()); apply(); }; apply(); }
+tog('boardTitle','boardBody',()=>boardOpen,v=>boardOpen=v);
+tog('recentTitle','recentBody',()=>recentOpen,v=>recentOpen=v);
+tog('listsTitle','mgrListsBody',()=>mgrListsOpen,v=>mgrListsOpen=v);
+tog('flagTitle','flagBody',()=>flagOpen,v=>flagOpen=v);
+tog('empTitle','empBody',()=>empOpen,v=>empOpen=v);
+tog('payTitle','payBody',()=>payOpen,v=>payOpen=v);
+tog('siteTitle','siteBody',()=>siteOpen,v=>siteOpen=v);
+tog('archiveTitle','archiveBody',()=>archiveOpen,v=>archiveOpen=v);
+tog('mgrsTitle','mgrsBody',()=>mgrsOpen,v=>mgrsOpen=v);
+$('addHead').onclick=()=>{ addOpen=!addOpen; $('addBody').style.display=addOpen?'':'none'; $('bulkCard').style.display=addOpen?'':'none'; const c=$('addHead').querySelector('.chev'); if(c) c.textContent=addOpen?'▾':'▸'; };
+$('bulkJump').onclick=()=>{ if(!empOpen) $('empTitle').click(); if(!addOpen) $('addHead').click(); setTimeout(()=>{ try{ $('bulkCard').scrollIntoView({behavior:'smooth', block:'start'}); }catch(_){} },80); };
 $('rosterSearch').addEventListener('input', ()=>{ rosterTerm=$('rosterSearch').value; if(window._renderRoster) window._renderRoster(); });
 $('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; prevOpenIds=null; prevFlagIds=null; await loadManager(); };
 $('mgrSound').textContent=mgrSoundOn?'🔊 Sound on':'🔇 Sound off';
