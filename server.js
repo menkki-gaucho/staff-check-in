@@ -65,6 +65,13 @@ function serviceDay() {
   const p = n => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
+const INV_SEED = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'inventory-seed.json'), 'utf8')); } catch { return []; } })();
+function invInit(db) {
+  if (!db.inventory) {
+    db.inventory = { items: INV_SEED.map(s => ({ id: crypto.randomUUID(), cat: s.cat, name: s.name, unit: s.unit, stock: s.stock, par: 0, active: true })), movements: [] };
+  }
+  return db.inventory;
+}
 function dayTicks(db) {
   db.checklists = db.checklists || {};
   const day = serviceDay();
@@ -73,7 +80,11 @@ function dayTicks(db) {
 }
 
 function load() {
-  try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
+  try {
+    const db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    if (!db.inventory && INV_SEED.length) { invInit(db); save(db); }
+    return db;
+  }
   catch { return { managerPinHash: null, worksites: [], employees: [], shifts: [], audit: [] }; }
 }
 function save(db) {
@@ -340,6 +351,48 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { open: !s.checkOut, checkOut: s.checkOut || null });
   }
 
+  if (url.pathname === '/api/inventory' && req.method === 'GET') {
+    const inv = invInit(db);
+    return send(res, 200, { items: inv.items.filter(i => i.active !== false).map(i => ({ id: i.id, cat: i.cat, name: i.name, unit: i.unit, stock: i.stock })) });
+  }
+
+  if (url.pathname === '/api/inventory/adjust' && req.method === 'POST') {
+    const b = await bodyJson(req);
+    const emp = db.employees.find(e => e.id === b.employeeId);
+    if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
+    if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
+    const lockKey = 'emp:' + emp.id;
+    if (!verifyPin(b.pin || '', emp.pinHash)) {
+      if (!lockedFor(lockKey)) recordFail(lockKey);
+      const locked = lockedFor(lockKey);
+      if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
+      return send(res, 403, { error: 'Wrong PIN' });
+    }
+    clearFails(lockKey);
+    const open = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
+    if (!open) return send(res, 403, { error: 'Only checked-in staff can change inventory. Check in first.' });
+    const inv = invInit(db);
+    const item = inv.items.find(i => i.id === b.itemId && i.active !== false);
+    if (!item) return send(res, 404, { error: 'Item not found' });
+    let delta, mode;
+    if (b.mode === 'count') {
+      const c = parseInt(b.count, 10);
+      if (isNaN(c) || c < -999 || c > 9999) return send(res, 400, { error: 'Enter a valid count.' });
+      delta = c - item.stock; mode = 'count';
+      if (delta === 0) return send(res, 200, { ok: true, stock: item.stock });
+    } else {
+      delta = parseInt(b.delta, 10);
+      if (isNaN(delta) || delta === 0 || Math.abs(delta) > 999) return send(res, 400, { error: 'Invalid amount.' });
+      mode = delta > 0 ? 'delivery' : 'take';
+    }
+    item.stock += delta;
+    inv.movements.push({ id: crypto.randomUUID(), itemId: item.id, itemName: item.name, delta, mode, by: emp.id, byName: emp.name, at: new Date().toISOString() });
+    if (inv.movements.length > 5000) inv.movements = inv.movements.slice(-5000);
+    db.audit.push({ at: new Date().toISOString(), action: 'inventory-' + mode, detail: `${emp.name}: ${item.name} ${delta > 0 ? '+' : ''}${delta} -> ${item.stock}` });
+    save(db);
+    return send(res, 200, { ok: true, stock: item.stock, belowZero: item.stock < 0 });
+  }
+
   if (url.pathname === '/api/my-activity' && req.method === 'POST') {
     const b = await bodyJson(req);
     const emp = db.employees.find(e => e.id === b.employeeId);
@@ -389,6 +442,7 @@ const server = http.createServer(async (req, res) => {
         employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null, phones: Array.isArray(e.deviceIds) ? e.deviceIds.length : 0 })),
         archived: db.employees.filter(e => e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', pin: e.pinPlain || null })),
         checklistLists: LISTS,
+        inventory: (() => { const inv = invInit(db); return { items: inv.items, movements: inv.movements.slice(-40).reverse() }; })(),
         checklistDate: serviceDay(),
         checklists: (db.checklists && db.checklists[serviceDay()]) || { opening: {}, closing: {} },
         managers: getManagers(db).map(m => ({ id: m.id, name: m.name, pin: m.pinPlain || null })),
@@ -465,6 +519,41 @@ const server = http.createServer(async (req, res) => {
       db.audit.push({ at: new Date().toISOString(), action: 'checklist-reset', detail: `${b.list || 'all'} reset for ${day} by ${currentMgr.name}` });
       save(db);
       return send(res, 200, { ok: true, date: day, ticks });
+    }
+    if (url.pathname === '/api/admin/inventory/item' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const inv = invInit(db);
+      if (b.id) {
+        const item = inv.items.find(i => i.id === b.id);
+        if (!item) return send(res, 404, { error: 'Item not found' });
+        if (b.par !== undefined) { const p = parseInt(b.par, 10); if (isNaN(p) || p < 0 || p > 9999) return send(res, 400, { error: 'Invalid par level.' }); item.par = p; }
+        if (b.stock !== undefined) { const c = parseInt(b.stock, 10); if (isNaN(c) || c < -999 || c > 9999) return send(res, 400, { error: 'Invalid stock.' }); const d = c - item.stock; item.stock = c; inv.movements.push({ id: crypto.randomUUID(), itemId: item.id, itemName: item.name, delta: d, mode: 'count', by: 'manager', byName: currentMgr.name, at: new Date().toISOString() }); }
+        if (b.active !== undefined) item.active = !!b.active;
+        if (b.name) item.name = String(b.name).slice(0, 80);
+        db.audit.push({ at: new Date().toISOString(), action: 'inventory-item-edit', detail: `${item.name} by ${currentMgr.name}` });
+        save(db);
+        return send(res, 200, { ok: true, item });
+      }
+      const name = String(b.name || '').trim().slice(0, 80);
+      if (!name) return send(res, 400, { error: 'Name required.' });
+      const item = { id: crypto.randomUUID(), cat: String(b.cat || 'OTHER').slice(0, 40), name, unit: String(b.unit || 'bottle').slice(0, 20), stock: parseInt(b.stock, 10) || 0, par: parseInt(b.par, 10) || 0, active: true };
+      inv.items.push(item);
+      db.audit.push({ at: new Date().toISOString(), action: 'inventory-item-added', detail: `${name} by ${currentMgr.name}` });
+      save(db);
+      return send(res, 200, { ok: true, item });
+    }
+    if (url.pathname === '/api/admin/inventory.csv' && req.method === 'GET') {
+      const inv = invInit(db);
+      const since = Date.now() - 7 * 24 * 3600000;
+      const rows = [['Item', 'Category', 'Unit', 'Stock now', 'Delivered (7d)', 'Taken (7d)', 'Par']];
+      for (const i of inv.items.filter(x => x.active !== false)) {
+        let d = 0, t = 0;
+        for (const m of inv.movements) { if (m.itemId === i.id && m.mode !== 'count' && new Date(m.at).getTime() >= since) { if (m.delta > 0) d += m.delta; else t -= m.delta; } }
+        rows.push([i.name, i.cat, i.unit, i.stock, d, t, i.par || 0]);
+      }
+      const csv = '\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="gaucho-inventory.csv"' });
+      return res.end(csv);
     }
     if (url.pathname === '/api/admin/employee' && req.method === 'POST') {
       const b = await bodyJson(req);
