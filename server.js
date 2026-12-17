@@ -68,8 +68,10 @@ function serviceDay() {
 const INV_SEED = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'inventory-seed.json'), 'utf8')); } catch { return []; } })();
 function invInit(db) {
   if (!db.inventory) {
-    db.inventory = { items: INV_SEED.map(s => ({ id: crypto.randomUUID(), cat: s.cat, name: s.name, unit: s.unit, stock: s.stock, par: 0, active: true })), movements: [] };
+    db.inventory = { items: INV_SEED.map(s => ({ id: crypto.randomUUID(), cat: s.cat, name: s.name, unit: s.unit, supplier: s.supplier || 'PM-JUOMA', stock: s.stock, par: s.par || 0, active: true })), movements: [] };
   }
+  db.inventory.items.forEach(i => { if (!i.supplier) i.supplier = 'PM-JUOMA'; });
+  if (db.inventory.parV !== 1) { const byName = {}; INV_SEED.forEach(s => { byName[s.name] = s.par || 0; }); db.inventory.items.forEach(i => { if (byName[i.name] !== undefined) i.par = byName[i.name]; }); db.inventory.parV = 1; }
   return db.inventory;
 }
 function dayTicks(db) {
@@ -353,7 +355,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/inventory' && req.method === 'GET') {
     const inv = invInit(db);
-    return send(res, 200, { items: inv.items.filter(i => i.active !== false).map(i => ({ id: i.id, cat: i.cat, name: i.name, unit: i.unit, stock: i.stock })) });
+    return send(res, 200, { items: inv.items.filter(i => i.active !== false).map(i => ({ id: i.id, cat: i.cat, name: i.name, unit: i.unit, supplier: i.supplier || 'PM-JUOMA', stock: i.stock })) });
   }
 
   if (url.pathname === '/api/inventory/adjust' && req.method === 'POST') {
@@ -530,13 +532,14 @@ const server = http.createServer(async (req, res) => {
         if (b.stock !== undefined) { const c = parseInt(b.stock, 10); if (isNaN(c) || c < -999 || c > 9999) return send(res, 400, { error: 'Invalid stock.' }); const d = c - item.stock; item.stock = c; inv.movements.push({ id: crypto.randomUUID(), itemId: item.id, itemName: item.name, delta: d, mode: 'count', by: 'manager', byName: currentMgr.name, at: new Date().toISOString() }); }
         if (b.active !== undefined) item.active = !!b.active;
         if (b.name) item.name = String(b.name).slice(0, 80);
+        if (b.supplier !== undefined) item.supplier = String(b.supplier || 'PM-JUOMA').slice(0, 40) || 'PM-JUOMA';
         db.audit.push({ at: new Date().toISOString(), action: 'inventory-item-edit', detail: `${item.name} by ${currentMgr.name}` });
         save(db);
         return send(res, 200, { ok: true, item });
       }
       const name = String(b.name || '').trim().slice(0, 80);
       if (!name) return send(res, 400, { error: 'Name required.' });
-      const item = { id: crypto.randomUUID(), cat: String(b.cat || 'OTHER').slice(0, 40), name, unit: String(b.unit || 'bottle').slice(0, 20), stock: parseInt(b.stock, 10) || 0, par: parseInt(b.par, 10) || 0, active: true };
+      const item = { id: crypto.randomUUID(), cat: String(b.cat || 'OTHER').slice(0, 40), name, unit: String(b.unit || 'bottle').slice(0, 20), supplier: String(b.supplier || 'PM-JUOMA').slice(0, 40) || 'PM-JUOMA', stock: parseInt(b.stock, 10) || 0, par: parseInt(b.par, 10) || 0, active: true };
       inv.items.push(item);
       db.audit.push({ at: new Date().toISOString(), action: 'inventory-item-added', detail: `${name} by ${currentMgr.name}` });
       save(db);

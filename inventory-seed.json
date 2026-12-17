@@ -3,726 +3,968 @@
   "cat": "RED WINE",
   "name": "Ameri Malbec",
   "unit": "bottle",
-  "stock": -11
+  "stock": -11,
+  "supplier": "PM-JUOMA",
+  "par": 14
  },
  {
   "cat": "RED WINE",
   "name": "Domaine Bousquet Reserva Malbec",
   "unit": "bottle",
-  "stock": 15
+  "stock": 15,
+  "supplier": "PM-JUOMA",
+  "par": 15
  },
  {
   "cat": "RED WINE",
   "name": "Domaine Bousquet Reserva Cabernet Franc",
   "unit": "bottle",
-  "stock": 19
+  "stock": 19,
+  "supplier": "PM-JUOMA",
+  "par": 5
  },
  {
   "cat": "RED WINE",
   "name": "Jaboulet Crozes-Hermitage Les Jalets Syrah",
   "unit": "bottle",
-  "stock": 7
+  "stock": 7,
+  "supplier": "PM-JUOMA",
+  "par": 5
  },
  {
   "cat": "RED WINE",
   "name": "Vite Colte La Luna e i Falò Barbera",
   "unit": "bottle",
-  "stock": 22
+  "stock": 22,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Bottega Ripasso Valpolicella Superiore DOC",
   "unit": "bottle",
-  "stock": -5
+  "stock": -5,
+  "supplier": "PM-JUOMA",
+  "par": 9
  },
  {
   "cat": "RED WINE",
   "name": "Bottega Rosso di Montalcino (100 % Sangiovese)",
   "unit": "bottle",
-  "stock": 10
+  "stock": 10,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Casa al Vento Aria Chianti Classico",
   "unit": "bottle",
-  "stock": 8
+  "stock": 8,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "RED WINE",
   "name": "Portada Reserva Red",
   "unit": "bottle",
-  "stock": 7
+  "stock": 7,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "RED WINE",
   "name": "Montecillo Reserva Rioja – 1,5 l",
   "unit": "bottle",
-  "stock": -1
+  "stock": -1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Montecillo Gran Reserva Rioja",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Arbui Alicante",
   "unit": "bottle",
-  "stock": 16
+  "stock": 16,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Kanonkop Kadette Pinotage",
   "unit": "bottle",
-  "stock": 8
+  "stock": 8,
+  "supplier": "PM-JUOMA",
+  "par": 9
  },
  {
   "cat": "RED WINE",
   "name": "Louis Martini Cabernet Sauvignon Napa Valley",
   "unit": "bottle",
-  "stock": 10
+  "stock": 10,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Boneshaker Zinfandel",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 6
  },
  {
   "cat": "RED WINE",
   "name": "Apothic Inferno (Syrah, Zinfandel, Merlot)",
   "unit": "bottle",
-  "stock": 18
+  "stock": 18,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Dark Horse Merlot",
   "unit": "bottle",
-  "stock": 20
+  "stock": 20,
+  "supplier": "PM-JUOMA",
+  "par": 5
  },
  {
   "cat": "RED WINE",
   "name": "Piccini Brunello di Montalcino (Sangiovese)",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "RED WINE",
   "name": "Bottega Amarone della Valpolicella DOCG",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Orin Swift Palermo Cabernet Sauvignon",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "RED WINE",
   "name": "Orin Swift Machete",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RED WINE",
   "name": "Rombauer Zinfandel",
   "unit": "bottle",
-  "stock": 12
+  "stock": 12,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WHITE WINE",
   "name": "Hunawihr Riesling Grand Cru Rosacker",
   "unit": "bottle",
-  "stock": 5
+  "stock": 5,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "WHITE WINE",
   "name": "Domaine Bosquet Chardonnay",
   "unit": "bottle",
-  "stock": 27
+  "stock": 27,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WHITE WINE",
   "name": "Bombaeur Sauvignon Blanc",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "PROSECCO",
   "name": "Bottega Prosecco Organic",
   "unit": "bottle",
-  "stock": 28
+  "stock": 28,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "PROSECCO",
   "name": "Bottega Prosecco Gold",
   "unit": "bottle",
-  "stock": 10
+  "stock": 10,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "CHAMPAGNE",
   "name": "Laurent-Perrier",
   "unit": "bottle",
-  "stock": 11
+  "stock": 11,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "CHAMPAGNE",
   "name": "MOET & CHANDON BRUT IMPERIAL",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "ROSE WINE",
   "name": "Montecillo Rioja Rosé",
   "unit": "bottle",
-  "stock": 10
+  "stock": 10,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "ROSE WINE",
   "name": "MAYU ROSE 13%",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "DESERT WINE",
   "name": "Kopke L.B.V. 2018 Porto",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "PORT WINE",
   "name": "GRAHAM’S 20YO TAWNY PORT",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "0% NON ALCOHOL",
   "name": "Corona 0% 0,33cl",
   "unit": "bottle",
-  "stock": 17
+  "stock": 17,
+  "supplier": "PM-JUOMA",
+  "par": 8
  },
  {
   "cat": "0% NON ALCOHOL",
   "name": "Claustaler 0% 0,33cl",
   "unit": "bottle",
-  "stock": 17
+  "stock": 17,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "0% NON ALCOHOL",
   "name": "Vintense Fines Bulles Blanc 0% 20cl",
   "unit": "bottle",
-  "stock": 18
+  "stock": 18,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "0% NON ALCOHOL",
   "name": "Ebony Cabernet Sauvignon 0% 75cl",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BEERS/CIDER",
   "name": "ASAHI",
   "unit": "bottle",
-  "stock": 54
+  "stock": 54,
+  "supplier": "PM-JUOMA",
+  "par": 11
  },
  {
   "cat": "BEERS/CIDER",
   "name": "BUDWEISER",
   "unit": "bottle",
-  "stock": 85
+  "stock": 85,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BEERS/CIDER",
   "name": "CORONA EXTRA",
   "unit": "bottle",
-  "stock": 63
+  "stock": 63,
+  "supplier": "PM-JUOMA",
+  "par": 21
  },
  {
   "cat": "BEERS/CIDER",
   "name": "STELLA",
   "unit": "bottle",
-  "stock": 43
+  "stock": 43,
+  "supplier": "PM-JUOMA",
+  "par": 5
  },
  {
   "cat": "BEERS/CIDER",
   "name": "BREWDOG PUNK IPA",
   "unit": "bottle",
-  "stock": 43
+  "stock": 43,
+  "supplier": "PM-JUOMA",
+  "par": 14
  },
  {
   "cat": "BEERS/CIDER",
   "name": "KUKKO PILS",
   "unit": "bottle",
-  "stock": 40
+  "stock": 40,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BEERS/CIDER",
   "name": "KUKKO LAGER",
   "unit": "bottle",
-  "stock": 37
+  "stock": 37,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BEERS/CIDER",
   "name": "PILSNER URUGUEL",
   "unit": "bottle",
-  "stock": 10
+  "stock": 10,
+  "supplier": "PM-JUOMA",
+  "par": 27
  },
  {
   "cat": "BEERS/CIDER",
   "name": "HOEGAARDEN (WHEAT BEER)",
   "unit": "bottle",
-  "stock": 53
+  "stock": 53,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BEERS/CIDER",
   "name": "Peroni (Gluteeniton) 0,33cl",
   "unit": "bottle",
-  "stock": 6
+  "stock": 6,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "BEERS/CIDER",
   "name": "Kozel Dark",
   "unit": "bottle",
-  "stock": 53
+  "stock": 53,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BEERS/CIDER",
   "name": "Henry Westons",
   "unit": "bottle",
-  "stock": 24
+  "stock": 24,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SOFT DRINKS & MIXER",
   "name": "GINGER BEER FEVER",
   "unit": "bottle",
-  "stock": 106
+  "stock": 106,
+  "supplier": "PM-JUOMA",
+  "par": 20
  },
  {
   "cat": "SOFT DRINKS & MIXER",
   "name": "TONIC WATER FEVER",
   "unit": "bottle",
-  "stock": 48
+  "stock": 48,
+  "supplier": "PM-JUOMA",
+  "par": 36
  },
  {
   "cat": "SOFT DRINKS & MIXER",
   "name": "JARITOS MANGO",
   "unit": "bottle",
-  "stock": 62
+  "stock": 62,
+  "supplier": "PM-JUOMA",
+  "par": 5
  },
  {
   "cat": "SOFT DRINKS & MIXER",
   "name": "JARITOS COLA",
   "unit": "bottle",
-  "stock": 29
+  "stock": 29,
+  "supplier": "PM-JUOMA",
+  "par": 14
  },
  {
   "cat": "SOFT DRINKS & MIXER",
   "name": "JARITOS LIME",
   "unit": "bottle",
-  "stock": 50
+  "stock": 50,
+  "supplier": "PM-JUOMA",
+  "par": 11
  },
  {
   "cat": "SOFT DRINKS & MIXER",
   "name": "SANPELLEGRINO LEMONATA",
   "unit": "can",
-  "stock": 40
+  "stock": 40,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SOFT DRINKS & MIXER",
   "name": "RED BULL",
   "unit": "can",
-  "stock": 69
+  "stock": 69,
+  "supplier": "PM-JUOMA",
+  "par": 5
  },
  {
   "cat": "VODKA",
   "name": "STOLI VODKA",
   "unit": "bottle",
-  "stock": 8
+  "stock": 8,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "VODKA",
   "name": "KYRÖ VODKA",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "VODKA",
   "name": "ABSOLUT VODKA",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "VODKA",
   "name": "KOSKENKORVA VODKA VANILLA 37.5%",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "VODKA",
   "name": "KOSKENKORVA VODKA",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WISKEY",
   "name": "Glenfiddich Reserve 18 YO",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WISKEY",
   "name": "Glenfiddich 12",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "WISKEY",
   "name": "Wild Turkey 81",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WISKEY",
   "name": "Jameson Whiskey",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WISKEY",
   "name": "Tullamore D.E.W.",
   "unit": "bottle",
-  "stock": -1
+  "stock": -1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WISKEY",
   "name": "Monkey Shoulder Whisky",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "WISKEY",
   "name": "JACK DANIELS SINGLE BARREL",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RUM",
   "name": "BAYOU DARK RUM",
   "unit": "bottle",
-  "stock": 8
+  "stock": 8,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RUM",
   "name": "BAYOU WHITE RUM",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "RUM",
   "name": "Saylor Spiced Gold",
   "unit": "bottle",
-  "stock": 4
+  "stock": 4,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "COGNAC",
   "name": "REMY MARTIN VSOP",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "COGNAC",
   "name": "REMY MARTIN ROYAL 1738",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "COGNAC",
   "name": "Hennessy VSOP",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "COGNAC",
   "name": "REMY MARTIN XO",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "BRANDY",
   "name": "Torres 10 Double Barrel",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "BRANDY",
   "name": "Carlos (brandy)",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BRANDY",
   "name": "Veterano Solera",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "BRANDY",
   "name": "TORRES JAIME",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "BRANDY",
   "name": "Torres Pisco",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "GIN",
   "name": "Napue Gin",
   "unit": "bottle",
-  "stock": 4
+  "stock": 4,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "GIN",
   "name": "Hendrick's Gin",
   "unit": "bottle",
-  "stock": 9
+  "stock": 9,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "GIN",
   "name": "Hendrick's Another Gin",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "TEQUILA",
   "name": "ARETTE REPOSADO",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "TEQUILA",
   "name": "ESPOLON BLANCO",
   "unit": "bottle",
-  "stock": 6
+  "stock": 6,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "TEQUILA",
   "name": "ESPOLON REPOSEDO",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "TEQUILA",
   "name": "MEZCAL BRUXO ESPADIN",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "TEQUILA",
   "name": "CLASE AZUL REPOSADO",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "SHERRY",
   "name": "OSBORNE MANZANILLA",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "GRAPPA",
   "name": "GRAPPA PROS.ALEXANDER",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "GRAPPA",
   "name": "GRAPPA DI AMARONE",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "VERMOUTH",
   "name": "DEL PROF.TORINO ROSSO",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "Cachaça",
   "name": "Cachaça Prata (White)",
   "unit": "bottle",
-  "stock": 4
+  "stock": 4,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "Cachaça",
   "name": "Cachaça Salinissima",
   "unit": "bottle",
-  "stock": 6
+  "stock": 6,
+  "supplier": "PM-JUOMA",
+  "par": 3
  },
  {
   "cat": "Cachaça",
   "name": "Santo Grau Paraty Cachaça",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Aperol",
   "unit": "bottle",
-  "stock": 4
+  "stock": 4,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Campari",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Sarti Rosa",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Limoncello Villa Massa",
   "unit": "bottle",
-  "stock": 5
+  "stock": 5,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Villa Massa Amaretto",
   "unit": "bottle",
-  "stock": 5
+  "stock": 5,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Baileys",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Sambuca",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Fernet Branca",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Jägermeister",
   "unit": "bottle",
-  "stock": 2
+  "stock": 2,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Jaloviina",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Licor 43",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Blue Curaçao",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Kahlúa",
   "unit": "bottle",
-  "stock": 5
+  "stock": 5,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Cointreau",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "Cynar",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "FIREBALL CINNAMON",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "BOLS PARFAIT AMOUR",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SPRITZ & LIQUER",
   "name": "FIORENTE ELDERFLOWER LIQUEUR",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "Monin Irish 70cl",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "BESO AGAVESIIRAPPI",
   "unit": "bottle",
-  "stock": 0
+  "stock": 0,
+  "supplier": "PM-JUOMA",
+  "par": 0
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "Monin vanilja",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "Monin Mango  70CL",
   "unit": "bottle",
-  "stock": 6
+  "stock": 6,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "MONIN LITCHI 70CL",
   "unit": "bottle",
-  "stock": 5
+  "stock": 5,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "Monin Pineapple 70CL",
   "unit": "bottle",
-  "stock": 3
+  "stock": 3,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "Monin Strawberry syrup",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  },
  {
   "cat": "SYRUP & PUREE",
   "name": "Monin Watermelon 70CL",
   "unit": "bottle",
-  "stock": 1
+  "stock": 1,
+  "supplier": "PM-JUOMA",
+  "par": 2
  }
 ]
