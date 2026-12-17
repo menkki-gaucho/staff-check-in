@@ -71,6 +71,7 @@ function hbInit(db) {
     const now = new Date().toISOString();
     db.handbook = { pages: HB_SEED.map(s => ({ id: crypto.randomUUID(), title: s.title, body: s.body, v: 1, updatedAt: now, updatedBy: 'Handbook import', active: true })), reads: [] };
   }
+  if (db.handbook.fixV !== 1) { const w = db.handbook.pages.find(p => p.title === 'Welcome to Gaucho'); const s = HB_SEED.find(x => x.title === 'Welcome to Gaucho'); if (w && s && w.body !== s.body) w.body = s.body; db.handbook.fixV = 1; }
   return db.handbook;
 }
 const INV_SEED = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'inventory-seed.json'), 'utf8')); } catch { return []; } })();
