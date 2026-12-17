@@ -330,6 +330,16 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true, date: day, ticks });
   }
 
+  // A phone that started a shift can ask whether THAT shift is still open,
+  // by naming the exact check-in instant it was given. Lets the on-the-clock
+  // timer stop when a manager closes the shift from the dashboard.
+  if (url.pathname === '/api/shift-status' && req.method === 'POST') {
+    const b = await bodyJson(req);
+    const s = db.shifts.find(x => x.employeeId === b.employeeId && x.checkIn === b.checkIn);
+    if (!s) return send(res, 404, { error: 'Shift not found' });
+    return send(res, 200, { open: !s.checkOut, checkOut: s.checkOut || null });
+  }
+
   if (url.pathname === '/api/my-activity' && req.method === 'POST') {
     const b = await bodyJson(req);
     const emp = db.employees.find(e => e.id === b.employeeId);
