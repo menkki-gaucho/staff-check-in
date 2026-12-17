@@ -122,7 +122,7 @@ th{color:#c6a45f}
       <input id="newName" placeholder="Full name"><input id="newRole" placeholder="Role (optional)">
       <input id="newPin" type="text" inputmode="numeric" placeholder="4–6 digit PIN (unique per person)">
       <button id="addEmp" style="background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;width:100%">Add employee</button></div>
-      <input id="rosterSearch" placeholder="🔍 Search employees…" style="margin-top:10px"><div id="roster" style="margin-top:8px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div>
+      <input id="rosterSearch" placeholder="🔍 Search employees…" style="margin-top:10px"><button id="bulkJump" style="width:100%;margin-top:8px;font-size:14px">📋 Add many at once (paste a list)</button><div id="roster" style="margin-top:8px;max-height:330px;overflow-y:auto;padding-right:2px"></div></div>
     <div class="card" id="bulkCard" style="display:none"><b>Add many at once</b>
       <p class="small">One person per line: <b>Name; Role; PIN</b> — role and PIN optional. Leave the PIN out and a random 4-digit PIN is generated. Names already on the roster are skipped, never duplicated.</p>
       <textarea id="bulkText" rows="8" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #dbe7dd;border-radius:12px" placeholder="Anna Example; Chef&#10;Ben Example; Bar; 4821&#10;Cara Example"></textarea>
@@ -371,6 +371,7 @@ $('siteToggle').onclick=()=>{ siteOpen=!siteOpen; $('siteBody').style.display=si
 $('mgrsToggle').onclick=()=>{ mgrsOpen=!mgrsOpen; $('mgrsBody').style.display=mgrsOpen?'':'none'; $('mgrsToggle').textContent=mgrsOpen?'Hide':'Show'; };
 $('payToggle').onclick=()=>{ payOpen=!payOpen; $('payBody').style.display=payOpen?'':'none'; $('payToggle').textContent=payOpen?'Hide':'Show'; };
 $('flagToggle').onclick=()=>{ flagOpen=!flagOpen; $('flagBody').style.display=flagOpen?'':'none'; $('flagToggle').textContent=flagOpen?'Hide':'Show'; };
+$('bulkJump').onclick=()=>{ if(!addOpen) $('addToggle').click(); setTimeout(()=>{ try{ $('bulkCard').scrollIntoView({behavior:'smooth', block:'start'}); }catch(_){}} ,80); };
 $('archiveToggle').onclick=()=>{ archiveOpen=!archiveOpen; $('archiveBody').style.display=archiveOpen?'':'none'; $('archiveToggle').textContent=archiveOpen?'Hide':'Show'; };
 $('rosterSearch').addEventListener('input', ()=>{ rosterTerm=$('rosterSearch').value; if(window._renderRoster) window._renderRoster(); });
 $('mgrGo').onclick=async()=>{ mgrPin=$('mgrPin').value; prevOpenIds=null; prevFlagIds=null; await loadManager(); };
