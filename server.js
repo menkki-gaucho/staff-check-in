@@ -18,6 +18,60 @@ const DUPLICATE_WINDOW_MS = 3 * 60 * 1000;
 const MAX_FAILS = 5, LOCK_MS = 15 * 60 * 1000;
 const TZ = 'Europe/Helsinki';
 
+// Opening & closing checklists (from the laminated FOH sheets, 2026-12-17).
+const LISTS = [
+  { id: 'opening', title: '🌅 Opening — Bar', sections: [
+    { title: 'Bar', items: [
+      { id: 'o1', label: "Restock wines and drinks for BOTH Sombra and Gaucho (drink papers can be found in Gaucho's bar)", note: '25–35 mins' },
+      { id: 'o2', label: 'Taste and pump ALL the opened wines (red and white, also check the opened date in the back)' },
+      { id: 'o3', label: 'Taste heavy cream and coconut cream' },
+      { id: 'o4', label: 'Take out 2 sparkling water jugs' },
+      { id: 'o5', label: 'Take out 1/2 glass Heineken and 1/2 glass Blanc tap' },
+      { id: 'o6', label: 'Check all the fruits and decorations condition (change paper or prepare more if needed)' },
+      { id: 'o7', label: 'Cut more straws' },
+      { id: 'o8', label: 'Make sure we have the bins in the bar (2 for glasses, 1 for can, 1 for mixed, 1 metal box for bio and 1 metal box for metal)' },
+      { id: 'o9', label: 'Take ice ball and make crushed ice' },
+      { id: 'o10', label: 'Check the amount of mixed bottles (inform Bar server later if any of the mixed needs to be made more)' },
+      { id: 'o11', label: 'Call customers that had called us and have reservations in Sombra to confirm if they book the bar or the restaurant', note: '5–10 mins' },
+      { id: 'o12', label: 'Prepare water jugs for freshness as much as we needed only (5 mins before opening)' },
+      { id: 'o13', label: 'Empty the ice machine water by pressing the pump thing' },
+      { id: 'o14', label: 'Empty the cooler inside the wine cellar' }
+    ] },
+    { title: 'After opening', items: [
+      { id: 'o15', label: 'Update inventory list (file can be found in ALLERGY TABLET / RESERVATION LAPTOP)' }
+    ] }
+  ] },
+  { id: 'closing', title: '🌙 Closing — FOH', sections: [
+    { title: 'Floor (Mon–Thu till 23:00 · Fri–weekend till 24:00)', items: [
+      { id: 'c1', label: 'Check the cloak area and organize the hangers' },
+      { id: 'c2', label: 'Take the table lamps to the charging area only 30 min before closing time' },
+      { id: 'c3', label: 'Check the guest toilets to make sure all guests have left the restaurant' },
+      { id: 'c4', label: 'Plug all devices to charge (Verifones, Pingis, POS tablets, allergy tablets, restaurant phone and laptop)' },
+      { id: 'c5', label: 'Take checks to all opened tables (5 mins before closing or 10 mins if we have lots of customers left)' },
+      { id: 'c6', label: 'Turn off the music when all the guests have gone, also from Sombra (music laptop in the dry storage next to break area)' }
+    ] },
+    { title: 'Bar (till 23:00 · Fri–weekend till 24:00)', items: [
+      { id: 'c7', label: 'Restock soft drinks for Gaucho and Sombra according to the list provided by Bar/Sombra Server' },
+      { id: 'c8', label: 'Empty all trash (cans, glass bottles, bio waste) and wash all containers carefully (BOTH Sombra and Gaucho)' }
+    ] }
+  ] }
+];
+const LIST_ITEMS = {}; LISTS.forEach(l => l.sections.forEach(s => s.items.forEach(i => { LIST_ITEMS[l.id + ':' + i.id] = i; })));
+// A service day runs until 04:00 Helsinki time, so after-midnight closing
+// ticks still land on the evening they belong to.
+function serviceDay() {
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: TZ }));
+  if (now.getHours() < 4) now.setDate(now.getDate() - 1);
+  const p = n => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+function dayTicks(db) {
+  db.checklists = db.checklists || {};
+  const day = serviceDay();
+  if (!db.checklists[day]) db.checklists[day] = { opening: {}, closing: {} };
+  return { day, ticks: db.checklists[day] };
+}
+
 function load() {
   try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
   catch { return { managerPinHash: null, worksites: [], employees: [], shifts: [], audit: [] }; }
@@ -247,6 +301,35 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { action: 'checked-in', at: shift.checkIn, distanceM: coarseM(dist), name: emp.name, siteName: site.name, deviceWarning });
   }
 
+  if (url.pathname === '/api/checklists' && req.method === 'GET') {
+    const { day, ticks } = dayTicks(db);
+    return send(res, 200, { date: day, lists: LISTS, ticks });
+  }
+
+  if (url.pathname === '/api/checklist/tick' && req.method === 'POST') {
+    const b = await bodyJson(req);
+    const emp = db.employees.find(e => e.id === b.employeeId);
+    if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
+    if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
+    const lockKey = 'emp:' + emp.id;
+    if (!verifyPin(b.pin || '', emp.pinHash)) {
+      if (!lockedFor(lockKey)) recordFail(lockKey);
+      const locked = lockedFor(lockKey);
+      if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
+      return send(res, 403, { error: 'Wrong PIN' });
+    }
+    clearFails(lockKey);
+    if (!LIST_ITEMS[b.list + ':' + b.item]) return send(res, 400, { error: 'Unknown checklist item.' });
+    const open = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
+    if (!open) return send(res, 403, { error: 'Only checked-in staff can tick the lists. Check in first.' });
+    const { day, ticks } = dayTicks(db);
+    if (b.done) ticks[b.list][b.item] = { by: emp.id, name: emp.name, at: new Date().toISOString() };
+    else delete ticks[b.list][b.item];
+    db.audit.push({ at: new Date().toISOString(), action: b.done ? 'checklist-tick' : 'checklist-untick', detail: `${emp.name} ${b.done ? 'ticked' : 'unticked'} ${b.list}:${b.item} (${day})` });
+    save(db);
+    return send(res, 200, { ok: true, date: day, ticks });
+  }
+
   if (url.pathname === '/api/my-activity' && req.method === 'POST') {
     const b = await bodyJson(req);
     const emp = db.employees.find(e => e.id === b.employeeId);
@@ -295,6 +378,9 @@ const server = http.createServer(async (req, res) => {
         worksites: db.worksites,
         employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null, phones: Array.isArray(e.deviceIds) ? e.deviceIds.length : 0 })),
         archived: db.employees.filter(e => e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', pin: e.pinPlain || null })),
+        checklistLists: LISTS,
+        checklistDate: serviceDay(),
+        checklists: (db.checklists && db.checklists[serviceDay()]) || { opening: {}, closing: {} },
         managers: getManagers(db).map(m => ({ id: m.id, name: m.name, pin: m.pinPlain || null })),
         currentManagerId: currentMgr.id,
         shifts: db.shifts.slice(-2000),
@@ -360,6 +446,15 @@ const server = http.createServer(async (req, res) => {
       w.radiusM = r;
       db.audit.push({ at: new Date().toISOString(), action: 'worksite-radius-changed', detail: `${w.name}: ${r} m` });
       save(db); return send(res, 200, { ok: true, radiusM: r });
+    }
+    if (url.pathname === '/api/admin/checklist/reset' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const { day, ticks } = dayTicks(db);
+      if (b.list === 'opening' || b.list === 'closing') ticks[b.list] = {};
+      else { ticks.opening = {}; ticks.closing = {}; }
+      db.audit.push({ at: new Date().toISOString(), action: 'checklist-reset', detail: `${b.list || 'all'} reset for ${day} by ${currentMgr.name}` });
+      save(db);
+      return send(res, 200, { ok: true, date: day, ticks });
     }
     if (url.pathname === '/api/admin/employee' && req.method === 'POST') {
       const b = await bodyJson(req);
