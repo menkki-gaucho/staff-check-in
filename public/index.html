@@ -246,9 +246,12 @@ function pickQuote(action){ const arr=action==='checked-in'?QUOTES_IN:QUOTES_OUT
 let clockInt=null, clockData=null, credPin='';
 function fmtElapsed(ms){ const s=Math.max(0,Math.floor(ms/1000)); const p=n=>String(n).padStart(2,'0'); return `${p(Math.floor(s/3600))}:${p(Math.floor(s%3600/60))}:${p(s%60)}`; }
 function renderClock(){ if(!clockData) return; $('clockTime').textContent=fmtElapsed(Date.now()-new Date(clockData.at).getTime()); }
-function startClock(empId, at, name){ clockData={empId, at, name}; try{ localStorage.setItem('myShift', JSON.stringify(clockData)); }catch(_){} $('clockName').textContent=name; $('clockSince').textContent='Checked in at '+new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); $('clockCard').style.display=''; renderClock(); try{ $('clockCard').scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(_){} if(clockInt) clearInterval(clockInt); clockInt=setInterval(renderClock, 1000); }
-function hideClock(){ if(clockInt){ clearInterval(clockInt); clockInt=null; } clockData=null; $('clockCard').style.display='none'; }
+function startClock(empId, at, name){ clockData={empId, at, name}; try{ localStorage.setItem('myShift', JSON.stringify(clockData)); }catch(_){} $('clockName').textContent=name; $('clockSince').textContent='Checked in at '+new Date(at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); $('clockCard').style.display=''; renderClock(); try{ $('clockCard').scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(_){} if(clockInt) clearInterval(clockInt); clockInt=setInterval(renderClock, 1000); if(clockCheckInt) clearInterval(clockCheckInt); clockCheckInt=setInterval(verifyClock, 60000); verifyClock(); }
+function hideClock(){ if(clockInt){ clearInterval(clockInt); clockInt=null; } if(clockCheckInt){ clearInterval(clockCheckInt); clockCheckInt=null; } clockData=null; $('clockCard').style.display='none'; }
 function stopClock(){ hideClock(); try{ localStorage.removeItem('myShift'); }catch(_){} }
+let clockCheckInt=null;
+async function verifyClock(){ if(!clockData) return; const who=clockData.name; try{ const r=await fetch('/api/shift-status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeId:clockData.empId, checkIn:clockData.at})}); if(r.status===404){ stopClock(); return; } const j=await r.json(); if(j&&j.open===false){ const t=j.checkOut?new Date(j.checkOut).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):''; stopClock(); showBanner('✅ '+who+' — checked out'+(t?' at '+t:'')+' (closed by manager)', true); } }catch(_){} }
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) verifyClock(); });
 async function doPunch(action){
   if(!sel||pin.length<4) return;
   $('punchIn').disabled=true; $('punchOut').disabled=true;
