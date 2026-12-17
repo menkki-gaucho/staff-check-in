@@ -256,6 +256,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, { error: 'Wrong PIN' });
     }
     clearFails(lockKey); // a correct PIN always works and clears any lockout
+    if (emp.handbookOnly) return send(res, 403, { error: 'This is a handbook-only trainee account — it cannot check in or out. Ask your manager for your own staff PIN.' });
     if (typeof b.lat !== 'number' || typeof b.lon !== 'number') return send(res, 400, { error: 'No GPS location. Allow location and try again.' });
     if (typeof b.accuracy === 'number' && b.accuracy > 1000) return send(res, 400, { error: 'GPS is too imprecise right now. Step near a window or outside and try again.' });
     const near = nearestSite(db, b.lat, b.lon);
@@ -342,6 +343,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, { error: 'Wrong PIN' });
     }
     clearFails(lockKey);
+    if (emp.handbookOnly) return send(res, 403, { error: 'Handbook-only accounts cannot tick the lists.' });
     if (!LIST_ITEMS[b.list + ':' + b.item]) return send(res, 400, { error: 'Unknown checklist item.' });
     const open = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
     if (!open) return send(res, 403, { error: 'Only checked-in staff can tick the lists. Check in first.' });
@@ -381,6 +383,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 403, { error: 'Wrong PIN' });
     }
     clearFails(lockKey);
+    if (emp.handbookOnly) return send(res, 403, { error: 'Handbook-only accounts cannot change inventory.' });
     const open = db.shifts.find(s => s.employeeId === emp.id && !s.checkOut);
     if (!open) return send(res, 403, { error: 'Only checked-in staff can change inventory. Check in first.' });
     const inv = invInit(db);
@@ -482,10 +485,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/admin/overview' && req.method === 'GET') {
       return send(res, 200, {
         worksites: db.worksites,
-        employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null, phones: Array.isArray(e.deviceIds) ? e.deviceIds.length : 0 })),
+        employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, handbookOnly: !!e.handbookOnly, pin: e.pinPlain || null, phones: Array.isArray(e.deviceIds) ? e.deviceIds.length : 0 })),
         archived: db.employees.filter(e => e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', pin: e.pinPlain || null })),
         checklistLists: LISTS,
-        handbook: (() => { const hb = hbInit(db); const actEmps = db.employees.filter(e => !e.deleted && e.active !== false); return { total: actEmps.length, pages: hb.pages.map(p => { const readBy = new Set(hb.reads.filter(r => r.pageId === p.id && r.v === p.v).map(r => r.empId)); return { id: p.id, title: p.title, v: p.v, updatedAt: p.updatedAt, updatedBy: p.updatedBy, active: p.active !== false, readCount: actEmps.filter(e => readBy.has(e.id)).length, notRead: actEmps.filter(e => !readBy.has(e.id)).map(e => e.name) }; }) }; })(),
+        handbook: (() => { const hb = hbInit(db); const actEmps = db.employees.filter(e => !e.deleted && e.active !== false && !e.handbookOnly); return { total: actEmps.length, pages: hb.pages.map(p => { const readBy = new Set(hb.reads.filter(r => r.pageId === p.id && r.v === p.v).map(r => r.empId)); return { id: p.id, title: p.title, v: p.v, updatedAt: p.updatedAt, updatedBy: p.updatedBy, active: p.active !== false, readCount: actEmps.filter(e => readBy.has(e.id)).length, notRead: actEmps.filter(e => !readBy.has(e.id)).map(e => e.name) }; }) }; })(),
         inventory: (() => { const inv = invInit(db); return { items: inv.items, movements: inv.movements.slice(-40).reverse() }; })(),
         checklistDate: serviceDay(),
         checklists: (db.checklists && db.checklists[serviceDay()]) || { opening: {}, closing: {} },
@@ -636,10 +639,10 @@ const server = http.createServer(async (req, res) => {
       const b = await bodyJson(req);
       if (!String(b.name || '').trim() || !/^\d{4,6}$/.test(String(b.pin || ''))) return send(res, 400, { error: 'Name and a 4–6 digit PIN required' });
       if (weakPin(b.pin)) return send(res, 400, { error: 'That PIN is too easy to guess — pick another' });
-      const e = { id: crypto.randomUUID(), name: String(b.name).trim().slice(0, 80), role: String(b.role || '').trim().slice(0, 40), pinHash: hashPin(b.pin), pinPlain: String(b.pin), active: true };
+      const e = { id: crypto.randomUUID(), name: String(b.name).trim().slice(0, 80), role: String(b.role || '').trim().slice(0, 40), pinHash: hashPin(b.pin), pinPlain: String(b.pin), active: true, handbookOnly: !!b.handbookOnly };
       db.employees.push(e);
       db.audit.push({ at: new Date().toISOString(), action: 'employee-added', detail: e.name });
-      save(db); return send(res, 200, { id: e.id, name: e.name, role: e.role });
+      save(db); return send(res, 200, { id: e.id, name: e.name, role: e.role, handbookOnly: !!e.handbookOnly });
     }
     if (url.pathname === '/api/admin/employee/bulk' && req.method === 'POST') {
       const b = await bodyJson(req);
@@ -691,6 +694,14 @@ const server = http.createServer(async (req, res) => {
       e.active = b.active !== false;
       db.audit.push({ at: new Date().toISOString(), action: e.active ? 'employee-reactivated' : 'employee-deactivated', detail: e.name });
       save(db); return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/employee/handbook-only' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const e = db.employees.find(x => x.id === b.id); if (!e) return send(res, 404, { error: 'Not found' });
+      if (b.handbookOnly && db.shifts.some(sh => sh.employeeId === e.id && !sh.checkOut)) return send(res, 409, { error: 'They are checked in right now — check them out first, then make the account handbook-only.' });
+      e.handbookOnly = !!b.handbookOnly;
+      db.audit.push({ at: new Date().toISOString(), action: e.handbookOnly ? 'employee-handbook-only' : 'employee-full-access', detail: `${e.name} (by ${currentMgr.name})` });
+      save(db); return send(res, 200, { ok: true, handbookOnly: e.handbookOnly });
     }
     if (url.pathname === '/api/admin/employee/device-reset' && req.method === 'POST') {
       const b = await bodyJson(req);
