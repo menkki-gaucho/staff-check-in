@@ -105,7 +105,7 @@ th{color:#c6a45f}
   <div id="myPanel" style="display:none;margin-top:10px;text-align:left"></div></div>
   </div>
   <div id="listsPane" style="display:none">
-    <div class="card"><b>📋 Today's lists</b><div class="small">Only checked-in staff can tick. Every tick shows who did it — work as a team, tick only what you actually did.</div><div id="listsRoot" style="margin-top:8px"></div><button id="listsRefresh" style="width:100%;margin-top:8px">↻ Refresh lists</button></div>
+    <div class="card"><b>📋 FOH opening/closing tasks</b><div class="small">Only checked-in staff can tick. Every tick shows who did it — work as a team, tick only what you actually did.</div><div id="listsRoot" style="margin-top:8px"></div><button id="listsRefresh" style="width:100%;margin-top:8px">↻ Refresh lists</button></div>
   </div>
 </section>
 
@@ -121,8 +121,8 @@ th{color:#c6a45f}
   <div id="mgrPanel" style="display:none">
     <div style="text-align:right;margin-bottom:8px"><span class="small" id="mgrUpdated" style="margin-right:8px"></span><button id="mgrSound" style="font-size:13px;padding:7px 12px;margin-right:6px">🔊 Sound on</button><button id="mgrLogout" style="font-size:13px;padding:7px 12px">Log out</button></div>
     <div class="card"><b>Who's in now</b><div id="liveBoard"></div></div>
-    <div class="card"><b>Recent check-outs</b><div id="recentOuts"></div></div>
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📋 Today's lists <span id="mgrListsProg" class="small"></span></b><button id="mgrListsToggle" style="font-size:13px;padding:6px 12px">Show</button></div><div id="mgrListsBody" style="display:none;margin-top:8px"></div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>Recent check-outs</b><button id="recentToggle" style="font-size:13px;padding:6px 12px">Show</button></div><div id="recentBody" style="display:none"><div id="recentOuts"></div></div></div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>📋 FOH opening/closing tasks <span id="mgrListsProg" class="small"></span></b><button id="mgrListsToggle" style="font-size:13px;padding:6px 12px">Show</button></div><div id="mgrListsBody" style="display:none;margin-top:8px"></div></div>
     <div class="card" id="flagCard" style="display:none;background:#2b1a16;border-color:#7a3b2e"><div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#eda08d">⚠️ Shared-phone punches <span id="flagCount"></span></b><button id="flagToggle" style="font-size:13px;padding:6px 12px">Hide</button></div><div id="flagBody"><div id="flagSummary" style="max-height:220px;overflow-y:auto;padding-right:2px"></div></div></div>
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>👥 Employees</b><button id="addToggle" style="font-size:13px;padding:6px 12px">＋ Add people</button></div>
       <div id="addBody" style="display:none;margin-top:8px">
@@ -271,7 +271,7 @@ $('myBtn').onclick=async()=>{
 // Manager
 document.addEventListener('keydown', e=>{ const tag=(e.target&&e.target.tagName)||''; if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return; if($('empView').style.display==='none') return; if($('pinModal').style.display!=='none'||$('fixModal').style.display!=='none'||$('empModal').style.display!=='none') return; if(/^\d$/.test(e.key)){ if(pin.length<6){ pin+=e.key; drawPin(); updateBtn(); } } else if(e.key==='Backspace'){ pin=pin.slice(0,-1); drawPin(); updateBtn(); } });
 $('mgrPin').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); $('mgrGo').click(); } });
-let listsDef=null, listsTicks={ opening:{}, closing:{} }, listsTimer=null, mgrListsOpen=false;
+let listsDef=null, listsTicks={ opening:{}, closing:{} }, listsTimer=null, mgrListsOpen=false, recentOpen=false;
 function fmtTickTime(iso){ return new Date(iso).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
 function renderLists(){ if(!listsDef) return; $('listsRoot').innerHTML=listsDef.map(l=>{ const ticks=listsTicks[l.id]||{}; const total=l.sections.reduce((n,s)=>n+s.items.length,0); const done=l.sections.reduce((n,s)=>n+s.items.filter(i=>ticks[i.id]).length,0); return `<div style="margin-top:12px"><div style="font-weight:800;color:#c6a45f;font-size:16px">${l.title} <span class="small" style="color:#a9cc85">${done}/${total} done</span></div>`+l.sections.map(s=>`<div class="small" style="margin:8px 0 4px;font-weight:700">${esc(s.title)}</div>`+s.items.map(i=>{ const t=ticks[i.id]; return `<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #33491f"><button onclick="tickItem('${l.id}','${i.id}')" style="flex:none;width:34px;height:34px;font-size:18px;padding:0;${t?'background:linear-gradient(135deg,#c6a45f,#a8823f);color:#243b1b;font-weight:900':'background:#1c2e14;color:#5b7550'}">${t?'✓':' '}</button><span style="font-size:15px;${t?'color:#9db38c':''}">${esc(i.label)}${i.note?` <span class="small">(${esc(i.note)})</span>`:''}${t?`<br><span class="small" style="color:#a9cc85">✓ ${esc(t.name)} · ${fmtTickTime(t.at)}</span>`:''}</span></div>`; }).join('')).join('')+`</div>`; }).join(''); }
 async function fetchLists(){ try{ const j=await (await fetch('/api/checklists')).json(); listsDef=j.lists; listsTicks=j.ticks||listsTicks; renderLists(); }catch(_){} }
@@ -389,6 +389,7 @@ $('mgrsToggle').onclick=()=>{ mgrsOpen=!mgrsOpen; $('mgrsBody').style.display=mg
 $('payToggle').onclick=()=>{ payOpen=!payOpen; $('payBody').style.display=payOpen?'':'none'; $('payToggle').textContent=payOpen?'Hide':'Show'; };
 $('flagToggle').onclick=()=>{ flagOpen=!flagOpen; $('flagBody').style.display=flagOpen?'':'none'; $('flagToggle').textContent=flagOpen?'Hide':'Show'; };
 $('bulkJump').onclick=()=>{ if(!addOpen) $('addToggle').click(); setTimeout(()=>{ try{ $('bulkCard').scrollIntoView({behavior:'smooth', block:'start'}); }catch(_){}} ,80); };
+$('recentToggle').onclick=()=>{ recentOpen=!recentOpen; $('recentBody').style.display=recentOpen?'':'none'; $('recentToggle').textContent=recentOpen?'Hide':'Show'; };
 $('mgrListsToggle').onclick=()=>{ mgrListsOpen=!mgrListsOpen; $('mgrListsBody').style.display=mgrListsOpen?'':'none'; $('mgrListsToggle').textContent=mgrListsOpen?'Hide':'Show'; };
 $('archiveToggle').onclick=()=>{ archiveOpen=!archiveOpen; $('archiveBody').style.display=archiveOpen?'':'none'; $('archiveToggle').textContent=archiveOpen?'Hide':'Show'; };
 $('rosterSearch').addEventListener('input', ()=>{ rosterTerm=$('rosterSearch').value; if(window._renderRoster) window._renderRoster(); });
