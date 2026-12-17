@@ -406,11 +406,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/handbook' && req.method === 'GET') {
-    const hb = hbInit(db);
-    return send(res, 200, { pages: hb.pages.filter(p => p.active !== false).map(p => ({ id: p.id, title: p.title, body: p.body, v: p.v, updatedAt: p.updatedAt })) });
+    return send(res, 200, { locked: true, pages: [] });
   }
 
-  if ((url.pathname === '/api/handbook/state' || url.pathname === '/api/handbook/read') && req.method === 'POST') {
+  if ((url.pathname === '/api/handbook/state' || url.pathname === '/api/handbook/read' || url.pathname === '/api/handbook/full') && req.method === 'POST') {
     const b = await bodyJson(req);
     const emp = db.employees.find(e => e.id === b.employeeId);
     if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
@@ -433,6 +432,7 @@ const server = http.createServer(async (req, res) => {
       save(db);
     }
     const readIds = hb.pages.filter(p => p.active !== false && hb.reads.some(r => r.pageId === p.id && r.empId === emp.id && r.v === p.v)).map(p => p.id);
+    if (url.pathname === '/api/handbook/full') return send(res, 200, { ok: true, reads: readIds, pages: hb.pages.filter(p => p.active !== false).map(p => ({ id: p.id, title: p.title, body: p.body, v: p.v, updatedAt: p.updatedAt })) });
     return send(res, 200, { ok: true, reads: readIds });
   }
 
@@ -774,7 +774,7 @@ const server = http.createServer(async (req, res) => {
   const full = path.join(PUBLIC_DIR, file);
   if (!full.startsWith(PUBLIC_DIR) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) return send(res, 404, { error: 'Not found' });
   const types = { '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml' };
-  res.writeHead(200, { 'Content-Type': (types[path.extname(full)] || 'text/plain') + '; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+  res.writeHead(200, { 'Content-Type': (types[path.extname(full)] || 'text/plain') + '; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
   fs.createReadStream(full).pipe(res);
 });
 server.listen(PORT, () => console.log(`Staff Check-In running on port ${PORT}`));
