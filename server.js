@@ -65,6 +65,14 @@ function serviceDay() {
   const p = n => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
+const HB_SEED = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'handbook-seed.json'), 'utf8')); } catch { return []; } })();
+function hbInit(db) {
+  if (!db.handbook) {
+    const now = new Date().toISOString();
+    db.handbook = { pages: HB_SEED.map(s => ({ id: crypto.randomUUID(), title: s.title, body: s.body, v: 1, updatedAt: now, updatedBy: 'Handbook import', active: true })), reads: [] };
+  }
+  return db.handbook;
+}
 const INV_SEED = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'inventory-seed.json'), 'utf8')); } catch { return []; } })();
 function invInit(db) {
   if (!db.inventory) {
@@ -85,6 +93,7 @@ function load() {
   try {
     const db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     if (!db.inventory && INV_SEED.length) { invInit(db); save(db); }
+    if (!db.handbook && HB_SEED.length) { hbInit(db); save(db); }
     return db;
   }
   catch { return { managerPinHash: null, worksites: [], employees: [], shifts: [], audit: [] }; }
@@ -395,6 +404,37 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, { ok: true, stock: item.stock, belowZero: item.stock < 0 });
   }
 
+  if (url.pathname === '/api/handbook' && req.method === 'GET') {
+    const hb = hbInit(db);
+    return send(res, 200, { pages: hb.pages.filter(p => p.active !== false).map(p => ({ id: p.id, title: p.title, body: p.body, v: p.v, updatedAt: p.updatedAt })) });
+  }
+
+  if ((url.pathname === '/api/handbook/state' || url.pathname === '/api/handbook/read') && req.method === 'POST') {
+    const b = await bodyJson(req);
+    const emp = db.employees.find(e => e.id === b.employeeId);
+    if (!emp || emp.deleted) return send(res, 404, { error: 'Employee not found' });
+    if (emp.active === false) return send(res, 403, { error: 'This employee is deactivated. Ask your manager.' });
+    const lockKey = 'emp:' + emp.id;
+    if (!verifyPin(b.pin || '', emp.pinHash)) {
+      if (!lockedFor(lockKey)) recordFail(lockKey);
+      const locked = lockedFor(lockKey);
+      if (locked) return send(res, 429, { error: `Too many wrong PINs. Try again in ${locked} min, or ask your manager.` });
+      return send(res, 403, { error: 'Wrong PIN' });
+    }
+    clearFails(lockKey);
+    const hb = hbInit(db);
+    if (url.pathname === '/api/handbook/read') {
+      const page = hb.pages.find(p => p.id === b.pageId && p.active !== false);
+      if (!page) return send(res, 404, { error: 'Page not found' });
+      hb.reads = hb.reads.filter(r => !(r.pageId === page.id && r.empId === emp.id && r.v === page.v));
+      hb.reads.push({ pageId: page.id, v: page.v, empId: emp.id, name: emp.name, at: new Date().toISOString() });
+      db.audit.push({ at: new Date().toISOString(), action: 'handbook-read', detail: `${emp.name} read "${page.title}" v${page.v}` });
+      save(db);
+    }
+    const readIds = hb.pages.filter(p => p.active !== false && hb.reads.some(r => r.pageId === p.id && r.empId === emp.id && r.v === p.v)).map(p => p.id);
+    return send(res, 200, { ok: true, reads: readIds });
+  }
+
   if (url.pathname === '/api/my-activity' && req.method === 'POST') {
     const b = await bodyJson(req);
     const emp = db.employees.find(e => e.id === b.employeeId);
@@ -444,6 +484,7 @@ const server = http.createServer(async (req, res) => {
         employees: db.employees.filter(e => !e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', active: e.active !== false, pin: e.pinPlain || null, phones: Array.isArray(e.deviceIds) ? e.deviceIds.length : 0 })),
         archived: db.employees.filter(e => e.deleted).map(e => ({ id: e.id, name: e.name, role: e.role || '', pin: e.pinPlain || null })),
         checklistLists: LISTS,
+        handbook: (() => { const hb = hbInit(db); const actEmps = db.employees.filter(e => !e.deleted && e.active !== false); return { total: actEmps.length, pages: hb.pages.map(p => { const readBy = new Set(hb.reads.filter(r => r.pageId === p.id && r.v === p.v).map(r => r.empId)); return { id: p.id, title: p.title, v: p.v, updatedAt: p.updatedAt, updatedBy: p.updatedBy, active: p.active !== false, readCount: actEmps.filter(e => readBy.has(e.id)).length, notRead: actEmps.filter(e => !readBy.has(e.id)).map(e => e.name) }; }) }; })(),
         inventory: (() => { const inv = invInit(db); return { items: inv.items, movements: inv.movements.slice(-40).reverse() }; })(),
         checklistDate: serviceDay(),
         checklists: (db.checklists && db.checklists[serviceDay()]) || { opening: {}, closing: {} },
@@ -557,6 +598,38 @@ const server = http.createServer(async (req, res) => {
       const csv = '\ufeff' + rows.map(r => r.map(csvCell).join(';')).join('\r\n');
       res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="gaucho-inventory.csv"' });
       return res.end(csv);
+    }
+    if (url.pathname === '/api/admin/handbook/page' && req.method === 'GET') {
+      const hb = hbInit(db);
+      const page = hb.pages.find(p => p.id === url.searchParams.get('id'));
+      if (!page) return send(res, 404, { error: 'Page not found' });
+      return send(res, 200, { page });
+    }
+    if (url.pathname === '/api/admin/handbook/page' && req.method === 'POST') {
+      const b = await bodyJson(req);
+      const hb = hbInit(db);
+      if (b.id) {
+        const page = hb.pages.find(p => p.id === b.id);
+        if (!page) return send(res, 404, { error: 'Page not found' });
+        if (b.active !== undefined) page.active = !!b.active;
+        if (b.title !== undefined || b.body !== undefined) {
+          const nt = String(b.title !== undefined ? b.title : page.title).trim().slice(0, 90);
+          const nb = String(b.body !== undefined ? b.body : page.body).slice(0, 30000);
+          if (!nt || !nb.trim()) return send(res, 400, { error: 'Title and text are both needed.' });
+          if (nt !== page.title || nb !== page.body) { page.title = nt; page.body = nb; page.v += 1; page.updatedAt = new Date().toISOString(); page.updatedBy = currentMgr.name; }
+        }
+        db.audit.push({ at: new Date().toISOString(), action: 'handbook-page-edit', detail: `"${page.title}" v${page.v} by ${currentMgr.name}` });
+        save(db);
+        return send(res, 200, { ok: true, page });
+      }
+      const title = String(b.title || '').trim().slice(0, 90);
+      const body = String(b.body || '').slice(0, 30000);
+      if (!title || !body.trim()) return send(res, 400, { error: 'Title and text are both needed.' });
+      const page = { id: crypto.randomUUID(), title, body, v: 1, updatedAt: new Date().toISOString(), updatedBy: currentMgr.name, active: true };
+      hb.pages.push(page);
+      db.audit.push({ at: new Date().toISOString(), action: 'handbook-page-added', detail: `"${title}" by ${currentMgr.name}` });
+      save(db);
+      return send(res, 200, { ok: true, page });
     }
     if (url.pathname === '/api/admin/employee' && req.method === 'POST') {
       const b = await bodyJson(req);
